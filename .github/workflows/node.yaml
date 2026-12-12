@@ -22,8 +22,42 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  prepare-dependencies:
+    name: Prepare dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 30
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
+      - name: restore node_modules
+        id: dependency-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            .yarn/cache
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          lookup-only: true
+      - name: Install dependencies
+        if: steps.dependency-cache.outputs.cache-hit != 'true'
+        run: |
+          corepack enable
+          yarn install
+        env:
+          CI: true
+
   lint:
     name: Typecheck and Lint
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -37,10 +71,11 @@ jobs:
           node-version-file: ".node-version"
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -77,6 +112,7 @@ jobs:
 
   test-core:
     name: Test Core
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -90,10 +126,11 @@ jobs:
           node-version-file: ".node-version"
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -119,6 +156,7 @@ jobs:
   build-core:
     # TODO - should this be dependant on tests or something passing if we are on a tag?
     name: Build Core and publish docker image
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -137,10 +175,11 @@ jobs:
           node-version-file: ".node-version"
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -281,6 +320,7 @@ jobs:
   build-gateways:
     # TODO - should this be dependant on tests or something passing if we are on a tag?
     name: Build gateways
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -305,10 +345,11 @@ jobs:
           node-version-file: ".node-version"
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -436,6 +477,7 @@ jobs:
   test-package-job-worker:
     # Split out: its test suite is heavier than all others combined
     name: Test Package job-worker (Node 22.x)
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -450,10 +492,11 @@ jobs:
           node-version: 22.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -482,6 +525,7 @@ jobs:
     # One install+build covers all packages; the test suites themselves are
     # seconds each, so running them as separate jobs paid the install tax 11x
     name: Test Packages (Node 22.x)
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -496,10 +540,11 @@ jobs:
           node-version: 22.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -537,6 +582,7 @@ jobs:
   api-generation:
     # Merged: AsyncAPI + OpenAPI generation shared one yarn install each before
     name: API Generation
+    needs: prepare-dependencies
     runs-on:
       group: sofie
     timeout-minutes: 60
@@ -549,6 +595,15 @@ jobs:
         with:
           node-version-file: ".node-version"
           mirror: https://nodejs.org/dist
+      - name: restore node_modules
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .yarn/cache
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
           corepack enable

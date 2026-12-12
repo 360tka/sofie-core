@@ -27,6 +27,7 @@ jobs:
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -58,6 +59,7 @@ jobs:
         with:
           path: |
             .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
