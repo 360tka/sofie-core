@@ -165,6 +165,9 @@ jobs:
           yarn workspaces focus --production @sofie-automation/sofie-core
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-core-server
+          keep-state: true
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -311,6 +314,9 @@ jobs:
           yarn workspaces focus ${{ matrix.gateway-name }} --production
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-${{ matrix.gateway-name }}
+          keep-state: true
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
