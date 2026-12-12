@@ -66,7 +66,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/publish-docs-cache
           yarn install
           yarn build:all
         env:
@@ -148,7 +147,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/lint-core-cache
           yarn install
         env:
           CI: true

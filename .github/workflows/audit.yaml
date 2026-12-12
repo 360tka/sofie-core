@@ -26,6 +26,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -56,6 +57,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}

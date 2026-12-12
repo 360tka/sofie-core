@@ -40,6 +40,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -47,7 +48,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/lint-cache
           yarn install
           yarn build:all
         env:
@@ -93,6 +93,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -100,7 +101,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-core-cache
           yarn install
           yarn build
         env:
@@ -140,6 +140,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -168,6 +169,12 @@ jobs:
         with:
           name: sofie-core-server
           keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -301,6 +308,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -317,6 +325,12 @@ jobs:
         with:
           name: sofie-${{ matrix.gateway-name }}
           keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -439,6 +453,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -446,7 +461,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-packages-cache
           yarn install
 
           yarn build:single packages/job-worker/tsconfig.build.json
@@ -485,6 +499,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -492,7 +507,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-packages-cache
           yarn install
 
           yarn build:all
