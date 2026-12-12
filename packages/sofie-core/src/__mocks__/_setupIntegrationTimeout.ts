@@ -10,4 +10,4 @@
  * machine. The polling helpers (see `waitFor`) use a lower ceiling so that they, rather than jest,
  * report a genuine hang - with a message that says what was being waited for.
  */
-jest.setTimeout(30000)
+jest.setTimeout(120000)

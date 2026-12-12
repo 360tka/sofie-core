@@ -15,7 +15,11 @@ module.exports = async () => {
 
 	// eslint-disable-next-line n/file-extension-in-import -- Node's dynamic import() of a local ESM file needs the explicit extension
 	const { DEV_MONGO_VERSION } = await import('../../scripts/dev-mongo.mjs')
-	const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { version: DEV_MONGO_VERSION } })
+	const replSet = await MongoMemoryReplSet.create({
+		replSet: { count: 1 },
+		binary: { version: DEV_MONGO_VERSION },
+		instanceOpts: [{ launchTimeout: 60000 }],
+	})
 	globalThis.__MONGO_REPLSET__ = replSet
 
 	// `parseMongoConnectionString` wants the database name in the URL path.
