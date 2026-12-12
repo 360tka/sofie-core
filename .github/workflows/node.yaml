@@ -163,8 +163,8 @@ jobs:
         # Focusing on the server keeps the workspaces it depends on.
         run: |
           yarn workspaces focus --production @sofie-automation/sofie-core
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -199,7 +199,7 @@ jobs:
       # No-push build if no destination
       - name: Build without push
         if: steps.check-build-and-push.outputs.enable != 'true'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -228,7 +228,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push to GHCR
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.check-ghcr.outputs.enable == 'true' && steps.ghcr-tag.outputs.tags != 0
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -259,7 +259,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push to DockerHub
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.dockerhub.outputs.dockerhub-publish == '1'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -309,8 +309,8 @@ jobs:
           yarn build:single packages/${{ matrix.gateway-name }}/tsconfig.build.json
           yarn run pinst --disable
           yarn workspaces focus ${{ matrix.gateway-name }} --production
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -345,7 +345,7 @@ jobs:
       # No-push build if no destination
       - name: Build without push
         if: steps.check-build-and-push.outputs.enable != 'true'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -374,7 +374,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push to GHCR
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.check-ghcr.outputs.enable == 'true' && steps.ghcr-tag.outputs.tags != 0
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -404,7 +404,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push to DockerHub
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.dockerhub.outputs.dockerhub-publish == '1'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
