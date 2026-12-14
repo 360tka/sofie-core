@@ -7,15 +7,10 @@
     {
       "groupName": "all dependencies",
       "groupSlug": "all-patch",
-	  "separateMajorMinor": "false",
-	  "separateMultipleMajor": "false",
+      "separateMajorMinor": false,
+      "separateMultipleMajor": false,
       "matchPackageNames": [
         "*"
-      ],
-      "matchUpdateTypes": [
-		"major",
-        "minor",
-        "patch"
       ]
     }
   ]
