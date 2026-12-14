@@ -14,7 +14,8 @@ permissions:
 jobs:
   verify:
     name: Verify release should continue
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 5
     outputs:
       continue: ${{ steps.verify_branch.outputs.continue }}
@@ -47,7 +48,8 @@ jobs:
 
   build-server-core:
     name: Build and push server-core
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 30
     needs: verify
     if: needs.verify.outputs.continue == 'true'
@@ -96,8 +98,17 @@ jobs:
       - name: Lowercase repository name for GHCR
         run: echo "REPO=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-core-server
+          keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       - name: Log in to Docker Hub
         if: ${{ env.DOCKERHUB_USERNAME != '' }}
@@ -134,7 +145,7 @@ jobs:
 
       - name: Build and push Docker image to GHCR
         if: steps.ghcr-tag.outputs.tags != ''
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -146,7 +157,8 @@ jobs:
 
   build-gateways:
     name: Build and push ${{ matrix.gateway-name }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 30
     needs: verify
     if: needs.verify.outputs.continue == 'true'
@@ -185,8 +197,17 @@ jobs:
       - name: Lowercase repository name for GHCR
         run: echo "REPO=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-${{ matrix.gateway-name }}
+          keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       - name: Log in to Docker Hub
         if: ${{ env.DOCKERHUB_USERNAME != '' }}
@@ -216,7 +237,7 @@ jobs:
 
       - name: Build and push Docker image to GHCR
         if: steps.ghcr-tag.outputs.tags != ''
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -228,7 +249,8 @@ jobs:
 
   release:
     name: Create GitHub Release
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 5
     needs:
       - verify

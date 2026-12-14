@@ -22,10 +22,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  lint:
-    name: Typecheck and Lint
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+  prepare-dependencies:
+    name: Prepare dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@v1
         with:
@@ -34,10 +35,47 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
+        id: dependency-cache
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          lookup-only: true
+      - name: Install dependencies
+        if: steps.dependency-cache.outputs.cache-hit != 'true'
+        run: |
+          corepack enable
+          yarn install
+        env:
+          CI: true
+
+  lint:
+    name: Typecheck and Lint
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
+    steps:
+      - uses: useblacksmith/checkout@v1
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
+      - name: restore node_modules
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -45,7 +83,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/lint-cache
           yarn install
           yarn build:all
         env:
@@ -75,8 +112,10 @@ jobs:
 
   test-core:
     name: Test Core
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 30
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
     steps:
       - uses: useblacksmith/checkout@v1
         with:
@@ -85,10 +124,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -96,7 +138,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-core-cache
           yarn install
           yarn build
         env:
@@ -115,8 +156,10 @@ jobs:
   build-core:
     # TODO - should this be dependant on tests or something passing if we are on a tag?
     name: Build Core and publish docker image
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 30
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
 
     permissions:
       contents: read
@@ -130,10 +173,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -157,8 +203,17 @@ jobs:
         # Focusing on the server keeps the workspaces it depends on.
         run: |
           yarn workspaces focus --production @sofie-automation/sofie-core
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-core-server
+          keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -193,7 +248,7 @@ jobs:
       # No-push build if no destination
       - name: Build without push
         if: steps.check-build-and-push.outputs.enable != 'true'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -222,7 +277,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push to GHCR
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.check-ghcr.outputs.enable == 'true' && steps.ghcr-tag.outputs.tags != 0
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -253,7 +308,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push to DockerHub
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.dockerhub.outputs.dockerhub-publish == '1'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/sofie-core/Dockerfile.circle
@@ -265,8 +320,10 @@ jobs:
   build-gateways:
     # TODO - should this be dependant on tests or something passing if we are on a tag?
     name: Build gateways
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 30
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -286,10 +343,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -301,8 +361,17 @@ jobs:
           yarn build:single packages/${{ matrix.gateway-name }}/tsconfig.build.json
           yarn run pinst --disable
           yarn workspaces focus ${{ matrix.gateway-name }} --production
-      - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@v2
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          name: sofie-${{ matrix.gateway-name }}
+          keep-state: true
+          buildkitd-config-inline: |
+            [worker.oci]
+              gc = true
+              reservedSpace = "1GB"
+              maxUsedSpace = "5GB"
+              minFreeSpace = "10%"
 
       # Check how the image should be built and pushed
       - name: Determine if images should be published to DockerHub
@@ -337,7 +406,7 @@ jobs:
       # No-push build if no destination
       - name: Build without push
         if: steps.check-build-and-push.outputs.enable != 'true'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -366,7 +435,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and push to GHCR
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.check-ghcr.outputs.enable == 'true' && steps.ghcr-tag.outputs.tags != 0
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -396,7 +465,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build and push to DockerHub
         if: steps.check-build-and-push.outputs.enable == 'true' && steps.dockerhub.outputs.dockerhub-publish == '1'
-        uses: useblacksmith/build-push-action@v2
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./packages/${{ matrix.gateway-name }}/Dockerfile.circle
@@ -408,8 +477,10 @@ jobs:
   test-package-job-worker:
     # Split out: its test suite is heavier than all others combined
     name: Test Package job-worker (Node 22.x)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
 
     steps:
       - uses: useblacksmith/checkout@v1
@@ -419,10 +490,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22.x
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -430,7 +504,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-packages-cache
           yarn install
 
           yarn build:single packages/job-worker/tsconfig.build.json
@@ -452,8 +525,10 @@ jobs:
     # One install+build covers all packages; the test suites themselves are
     # seconds each, so running them as separate jobs paid the install tax 11x
     name: Test Packages (Node 22.x)
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
 
     steps:
       - uses: useblacksmith/checkout@v1
@@ -463,10 +538,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22.x
+          mirror: https://nodejs.org/dist
       - name: restore node_modules
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -474,7 +552,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/test-packages-cache
           yarn install
 
           yarn build:all
@@ -505,8 +582,10 @@ jobs:
   api-generation:
     # Merged: AsyncAPI + OpenAPI generation shared one yarn install each before
     name: API Generation
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    needs: prepare-dependencies
+    runs-on:
+      group: sofie
+    timeout-minutes: 60
     steps:
       - uses: useblacksmith/checkout@v1
         with:
@@ -515,6 +594,16 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: ".node-version"
+          mirror: https://nodejs.org/dist
+      - name: restore node_modules
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .yarn/cache
+            .yarn/install-state.gz
+            node_modules
+            packages/*/node_modules
+          key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
           corepack enable

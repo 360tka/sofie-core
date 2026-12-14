@@ -10,7 +10,8 @@ permissions:
 jobs:
   validate-prod-core-dependencies:
     name: Validate Core production dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     continue-on-error: true
     timeout-minutes: 15
     steps:
@@ -25,6 +26,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -39,7 +42,8 @@ jobs:
 
   validate-all-core-dependencies:
     name: Validate all Core dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     continue-on-error: true
     timeout-minutes: 15
     steps:
@@ -54,6 +58,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: |
+            .yarn/cache
+            .yarn/install-state.gz
             node_modules
             packages/*/node_modules
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
@@ -68,7 +74,8 @@ jobs:
 
   validate-prod-packages-dependencies:
     name: Validate Package production dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     continue-on-error: true
     timeout-minutes: 15
 
@@ -112,7 +119,8 @@ jobs:
 
   validate-all-package-dependencies:
     name: Validate all Package dependencies
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     continue-on-error: true
     timeout-minutes: 15
 

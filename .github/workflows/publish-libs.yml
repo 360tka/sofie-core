@@ -18,7 +18,8 @@ env:
 jobs:
   check-publish:
     name: Check if publish is possible
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
     outputs:
       can-publish: ${{ steps.check.outputs.can-publish }}
@@ -44,7 +45,8 @@ jobs:
 
   lint-packages:
     name: Lint packages
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     continue-on-error: true
     timeout-minutes: 15
 
@@ -64,7 +66,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/publish-docs-cache
           yarn install
           yarn build:all
         env:
@@ -77,7 +78,8 @@ jobs:
 
   test-packages:
     name: Test Lib
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
 
     needs: check-publish
@@ -125,7 +127,8 @@ jobs:
 
   prepare-publish:
     name: Prepare for publish
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
 
     needs: check-publish
@@ -144,7 +147,6 @@ jobs:
         run: |
           corepack enable
 
-          yarn config set cacheFolder /home/runner/lint-core-cache
           yarn install
         env:
           CI: true
@@ -194,7 +196,8 @@ jobs:
 
   publish:
     name: Publish to NPM
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
     needs:
       - prepare-publish

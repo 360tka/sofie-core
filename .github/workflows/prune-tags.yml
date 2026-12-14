@@ -22,7 +22,8 @@ jobs:
     if: ${{ github.repository_owner == 'Sofie-Automation' }}
 
     name: Prune tags
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on:
+      group: sofie
     timeout-minutes: 15
     steps:
       - name: Checkout repo with all tags

@@ -29,7 +29,7 @@ export const id = (s: string): ProtectedString<any> => protectString<any>(s)
  */
 export async function waitFor(
 	predicate: () => boolean,
-	timeoutMs = 15000,
+	timeoutMs = 60000,
 	/** Describes what is being awaited, for the timeout message. Evaluated only on failure. */
 	describe?: () => string
 ): Promise<void> {
