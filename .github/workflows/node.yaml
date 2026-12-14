@@ -489,7 +489,7 @@ jobs:
       - name: Use Node.js 22.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
         uses: actions/cache/restore@v6
@@ -537,7 +537,7 @@ jobs:
       - name: Use Node.js 22.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
         uses: actions/cache/restore@v6

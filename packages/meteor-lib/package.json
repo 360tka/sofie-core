@@ -42,7 +42,7 @@
 		"@sofie-automation/shared-lib": "26.9.2",
 		"deep-extend": "0.6.0",
 		"semver": "^7.8.5",
-		"type-fest": "^4.41.0",
+		"type-fest": "^6.0.0",
 		"underscore": "^1.13.8"
 	},
 	"devDependencies": {
@@ -51,8 +51,8 @@
 		"@types/underscore": "^1.13.0"
 	},
 	"peerDependencies": {
-		"i18next": "^26.0.4",
+		"i18next": "^26.0.4 || ^27.0.0",
 		"mongodb": "^7.1.1"
 	},
-	"packageManager": "yarn@4.18.1"
+	"packageManager": "yarn@4.19.0"
 }
