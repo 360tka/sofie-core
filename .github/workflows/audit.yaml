@@ -33,6 +33,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Validate production dependencies for vulnerabilities and compatible licenses
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -65,6 +66,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Validate production dependencies for vulnerabilities and compatible licenses
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -101,6 +103,7 @@ jobs:
           node-version-file: ".node-version"
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -134,6 +137,7 @@ jobs:
           node-version-file: ".node-version"
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
