@@ -3,23 +3,47 @@
   "extends": [
     "config:recommended"
   ],
-  "separateMajorMinor": false,
-  "separateMultipleMajor": false,
+  "separateMajorMinor": true,
+  "separateMultipleMajor": true,
+  "separateMinorPatch": true,
+  "vulnerabilityAlerts": {
+    "enabled": true
+  },
   "packageRules": [
     {
-      "groupName": "all dependencies",
-      "groupSlug": "all-patch",
+      "description": "Disable routine major updates. Security updates are force-enabled through vulnerabilityAlerts.",
       "matchPackageNames": [
         "*"
       ],
       "matchUpdateTypes": [
-        "major",
-        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group patch, digest, and pin updates together.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "matchUpdateTypes": [
         "patch",
         "digest",
         "pin",
         "pinDigest"
-      ]
+      ],
+      "groupName": "patch updates",
+      "groupSlug": "patch"
+    },
+    {
+      "description": "Group minor updates together.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "groupName": "minor updates",
+      "groupSlug": "minor"
     }
   ]
 }
