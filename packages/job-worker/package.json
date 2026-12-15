@@ -17,6 +17,7 @@
 	"scripts": {
 		"lint": "run -T lint packages/job-worker",
 		"unit": "run -T jest",
+		"unitci": "run -T jest --maxWorkers 2 --workerIdleMemoryLimit=512MB",
 		"test": "run lint && run unit",
 		"watch": "run -T jest --watch --coverage=false",
 		"cov": "run -T jest --coverage; open-cli coverage/lcov-report/index.html",
