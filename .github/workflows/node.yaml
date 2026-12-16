@@ -512,7 +512,7 @@ jobs:
       - name: Run tests
         run: |
           cd packages/job-worker
-          yarn unit
+          yarn unitci
         env:
           CI: true
       - name: Send coverage
