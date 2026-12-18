@@ -93,11 +93,13 @@ jobs:
           HOG_HOST: https://eu.posthog.com
         run: |
           if [ -n "$HOG_PERSONAL_API_KEY" ] && [ -n "$HOG_PROJECT_ID" ]; then
-            # Release is passed explicitly, as git metadata is not available inside Docker builds
-            npx -y hog@1 error-tracking inject packages/webui/dist \
-              --release-name sofie-core --release-version "${{ github.sha }}" \
-              && npx -y hog@1 error-tracking upload packages/webui/dist --kind js \
-              --release-name sofie-core --release-version "${{ github.sha }}" --delete-after \
+            # hog pinned + --ignore-scripts (binary ships as a platform optionalDependency).
+            # Release passed explicitly so it matches the image build.
+            HOG="$RUNNER_TEMP/hog/node_modules/.bin/hog"
+            REL=(--release-name sofie-core --release-version "${{ github.sha }}")
+            { npm install --ignore-scripts --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/hog" hog@1.3.4 \
+              && "$HOG" error-tracking inject packages/webui/dist "${REL[@]}" \
+              && "$HOG" error-tracking upload packages/webui/dist --kind js --delete-after "${REL[@]}"; } \
               || echo "::warning::PostHog source map upload failed, continuing"
           fi
           # Never ship source maps in the image (hidden maps are emitted by the vite build)
