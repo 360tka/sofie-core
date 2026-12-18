@@ -42,6 +42,7 @@ import { registerAllApiMethods } from './methodRegistrations'
 import { MethodRegistry } from './methodRegistry'
 import { CURRENT_SYSTEM_VERSION } from './migration/currentSystemVersion'
 import { startPerformanceMonitor } from './performanceMonitor'
+import { initServerPostHog, shutdownPostHog } from './posthog'
 import { registerAllPublications } from './publicationRegistrations'
 import { PublicationRegistry } from './publicationRegistry'
 import { startupVerifyAllMethods } from './security/securityVerify'
@@ -69,6 +70,17 @@ const ddpConnectionRegistry = createDdpConnectionRegistry()
 
 ;(async () => {
 	console.log('process started') // This is a message all Sofie processes log upon startup
+
+	if (initServerPostHog()) {
+		// Flush queued events before exiting. Only hooked when enabled, to keep default signal behaviour otherwise
+		for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+			process.once(signal, () => {
+				shutdownPostHog()
+					.catch(() => undefined)
+					.finally(() => process.kill(process.pid, signal))
+			})
+		}
+	}
 
 	logger.info(`Core starting up`)
 	logger.info(`Core system version: "${CURRENT_SYSTEM_VERSION}"`)

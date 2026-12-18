@@ -5,3 +5,5 @@ const MeteorInjectedSettings: IExtendedSettings | undefined = window.__meteor_ru
 
 export const APP_VERSION_EXTENDED = MeteorInjectedSettings?.sofieVersionExtended
 export const APP_HEADER_AUTH_ENABLED = MeteorInjectedSettings?.enableHeaderAuth
+
+export const POSTHOG_CONFIG = MeteorInjectedSettings?.posthog

@@ -85,6 +85,24 @@ jobs:
           yarn workspace @sofie-automation/webui build
           rm -Rf packages/webui/dist/dev # Remove some dev only assets
 
+      - name: Upload webui source maps to PostHog (optional)
+        # Skipped silently unless both secrets are set. Never fails the build.
+        env:
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_SOURCEMAP_API_KEY }}
+          HOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          HOG_HOST: https://eu.posthog.com
+        run: |
+          if [ -n "$HOG_PERSONAL_API_KEY" ] && [ -n "$HOG_PROJECT_ID" ]; then
+            # Release is passed explicitly, as git metadata is not available inside Docker builds
+            npx -y hog@1 error-tracking inject packages/webui/dist \
+              --release-name sofie-core --release-version "${{ github.sha }}" \
+              && npx -y hog@1 error-tracking upload packages/webui/dist --kind js \
+              --release-name sofie-core --release-version "${{ github.sha }}" --delete-after \
+              || echo "::warning::PostHog source map upload failed, continuing"
+          fi
+          # Never ship source maps in the image (hidden maps are emitted by the vite build)
+          find packages/webui/dist -name '*.map' -type f -delete
+
       - name: Persist Built Version information
         run: |
           yarn workspace @sofie-automation/sofie-core inject-git-hash

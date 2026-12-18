@@ -57,6 +57,8 @@ export default defineConfig(({ command }) => ({
 		],
 	},
 	build: {
+		// Hidden: emitted for error-tracking source map upload (CI), but not referenced from the bundles
+		sourcemap: 'hidden',
 		commonjsOptions: {
 			include: [/shared-lib/, /meteor-lib/, /corelib/, /blueprints-integration/, /node_modules/],
 		},

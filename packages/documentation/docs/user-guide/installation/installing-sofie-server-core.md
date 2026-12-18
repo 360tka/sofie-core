@@ -21,3 +21,22 @@ While Sofie is using cloud-native technologies, it's workloads do not follow typ
 On a foundational level, Sofie Core is a [Meteor](https://docs.meteor.com/), [Node.js](https://nodejs.org/) web application that uses [MongoDB](https://www.mongodb.com) for its data persistence.
 
 Both the Sofie Gateways and User Agents using the Web User Interface connect to it via DDP, a WebSocket-based, Meteor-specific protocol. This protocol is used both for RPC and shared state synchronization.
+
+## Optional: PostHog session replay and error tracking
+
+Sofie Core can report browser session replays and errors (browser and server) to a [PostHog](https://posthog.com) instance. It is **disabled by default**; when `POSTHOG_KEY` is unset there is no SDK initialisation and no network traffic. All settings are read from the container environment at runtime (nothing is baked into the image), and the browser-safe subset is injected into the served `index.html`.
+
+| Variable | Description |
+| --- | --- |
+| `POSTHOG_KEY` | Project token (`phc_…`). Unset or empty disables PostHog completely. |
+| `POSTHOG_API_HOST` | Ingest URL reachable **from the browser**, e.g. `http://10.33.182.246:3020` (a LAN reverse proxy). Required when `POSTHOG_KEY` is set; if missing, PostHog is disabled and a warning is logged. |
+| `POSTHOG_SERVER_API_HOST` | Optional ingest URL for the Node server SDK. Defaults to `POSTHOG_API_HOST`. |
+| `POSTHOG_UI_HOST` | Optional PostHog UI URL, e.g. `https://eu.posthog.com` (passed as `ui_host`). |
+| `POSTHOG_MASK_TEXT` | Set to `true` to mask all text in session replays. Inputs are always masked. |
+| `POSTHOG_ENVIRONMENT` | Optional free text, sent as the `environment` property on every event, e.g. `studio`. |
+
+Every event carries `app: 'sofie-core'`. Autocapture is off; pageviews, replay and exceptions are captured.
+
+### Source maps
+
+The release workflow can upload webui source maps so stack traces are readable. Set the repository secrets `POSTHOG_SOURCEMAP_API_KEY` (personal API key with `error_tracking:write`) and `POSTHOG_PROJECT_ID`; if either is missing the step is skipped. The release name is `sofie-core` and the version is the git commit sha. `.map` files are never included in the image.

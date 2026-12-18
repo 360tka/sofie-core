@@ -15,6 +15,7 @@ import { STANDALONE_DDP_SERVER_PATH } from '../../ddp-server/config'
 import { getRootSubpath, isInDevelopmentMode, public_dir } from '../../lib'
 import { getClientAddress } from '../../lib/clientAddress'
 import { logger } from '../../logging'
+import { getPostHogPublicConfig } from '../../posthog'
 import { ENABLE_HEADER_AUTH } from '../../security/auth'
 import { profiler } from '../profiler'
 import type { DDPClientConnection } from '../../ddp-server/types'
@@ -118,6 +119,8 @@ export function createKoaApp(): Koa {
  */
 function getExtendedMeteorRuntimeConfig() {
 	const versionExtended: string = PackageInfo.versionExtended || PackageInfo.version // package version
+	// Read from the container env at request time, so it is never baked into the build
+	const posthog = getPostHogPublicConfig()
 
 	return `window.__meteor_runtime_config__ = (${JSON.stringify({
 		ROOT_URL: process.env.ROOT_URL || '/',
@@ -126,6 +129,7 @@ function getExtendedMeteorRuntimeConfig() {
 			sofieVersionExtended: versionExtended,
 			enableHeaderAuth: ENABLE_HEADER_AUTH,
 			DDP_DEFAULT_CONNECTION_URL: STANDALONE_DDP_SERVER_PATH,
+			...(posthog ? { posthog } : {}),
 		} satisfies IExtendedSettings),
 	})})`
 }
