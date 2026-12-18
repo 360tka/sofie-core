@@ -18,6 +18,8 @@ RUN NODE_OPTIONS="--max-old-space-size=4096" yarn build
 RUN yarn workspace @sofie-automation/webui build
 # Drop the dev-only assets from the webui output, they are not served in a deployment
 RUN rm -Rf /opt/core/packages/webui/dist/dev
+# Hidden source maps are only for the optional PostHog upload in CI; never ship them
+RUN find /opt/core/packages/webui/dist -name '*.map' -type f -delete
 
 # Everything is built by this point, so the build tooling does not need to ship in the image.
 # Focusing on the server also keeps the workspaces it depends on.
