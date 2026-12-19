@@ -90,7 +90,8 @@ jobs:
         env:
           HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_SOURCEMAP_API_KEY }}
           HOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
-          HOG_HOST: https://eu.posthog.com
+          # PostHog management host; set the POSTHOG_HOST repository variable for self-hosted PostHog
+          HOG_HOST: ${{ vars.POSTHOG_HOST || 'https://eu.posthog.com' }}
         run: |
           if [ -n "$HOG_PERSONAL_API_KEY" ] && [ -n "$HOG_PROJECT_ID" ]; then
             # hog pinned + --ignore-scripts (binary ships as a platform optionalDependency).

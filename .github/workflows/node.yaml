@@ -195,6 +195,8 @@ jobs:
         run: |
           yarn workspace @sofie-automation/webui build
           rm -Rf packages/webui/dist/dev # Remove some dev only assets
+          # Never ship source maps in the image (hidden maps are emitted by the vite build)
+          find packages/webui/dist -name '*.map' -type f -delete
       - name: Persist Built Version information
         run: |
           yarn workspace @sofie-automation/sofie-core inject-git-hash

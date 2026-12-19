@@ -6,3 +6,5 @@ packages/*/coverage
 packages/sofie-core/.coverage
 packages/documentation/build
 docs
+# webui source maps (vite emits hidden maps) must never reach an image
+packages/webui/dist/**/*.map

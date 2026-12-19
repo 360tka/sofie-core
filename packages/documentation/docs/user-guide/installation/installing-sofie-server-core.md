@@ -35,8 +35,10 @@ Sofie Core can report browser session replays and errors (browser and server) to
 | `POSTHOG_MASK_TEXT` | Set to `true` to mask all text in session replays. Inputs are always masked. |
 | `POSTHOG_ENVIRONMENT` | Optional free text, sent as the `environment` property on every event, e.g. `studio`. |
 
+Use an `https://` URL for `POSTHOG_API_HOST` (and `POSTHOG_SERVER_API_HOST`) in production: replays and exceptions travel over that hop, and a plain-HTTP LAN proxy sends them in cleartext even if the proxy itself talks TLS upstream. The `http://` example is only suitable on a trusted, isolated network.
+
 Every event carries `app: 'sofie-core'`. Autocapture is off; pageviews, replay and exceptions are captured.
 
 ### Source maps
 
-The release workflow can upload webui source maps so stack traces are readable. Set the repository secrets `POSTHOG_SOURCEMAP_API_KEY` (personal API key with `error_tracking:write`) and `POSTHOG_PROJECT_ID`; if either is missing the step is skipped. The release name is `sofie-core` and the version is the git commit sha. `.map` files are never included in the image.
+The release workflow can upload webui source maps so stack traces are readable. Set the repository secrets `POSTHOG_SOURCEMAP_API_KEY` (personal API key with `error_tracking:write`) and `POSTHOG_PROJECT_ID`; if either is missing the step is skipped. The upload targets `https://eu.posthog.com` by default; for a self-hosted or US PostHog instance set the repository variable `POSTHOG_HOST` to its management URL (e.g. `https://us.posthog.com`). The release name is `sofie-core` and the version is the git commit sha. `.map` files are never included in the image.
