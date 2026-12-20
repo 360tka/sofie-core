@@ -81,6 +81,8 @@ jobs:
           yarn build
 
       - name: Build webui
+        env:
+          SOFIE_WEBUI_SOURCEMAPS: "true" # For the upload below, which also deletes them
         run: |
           yarn workspace @sofie-automation/webui build
           rm -Rf packages/webui/dist/dev # Remove some dev only assets

@@ -144,7 +144,7 @@ function escapeJsonForInlineScript(value: unknown): string {
 		.replace(/\u2029/g, '\\u2029')
 }
 
-async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, next: Koa.Next) {
+export async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, next: Koa.Next): Promise<void> {
 	try {
 		// Read the file
 		const indexFileBuffer = await fs.readFile(webuiDir + '/index.html', 'utf8')
@@ -157,7 +157,8 @@ async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, n
 		modifiedFile = modifiedFile.replace(
 			// Replace the http load with injected js, to avoid risk of issues where this load fails and the app gets confused
 			'<script type="text/javascript" src="/meteor-runtime-config.js"></script>',
-			`<script type="text/javascript">${getExtendedMeteorRuntimeConfig()}</script>`
+			// A function, so that `$` patterns in config values are not expanded by replace()
+			() => `<script type="text/javascript">${getExtendedMeteorRuntimeConfig()}</script>`
 		)
 		modifiedFile = modifiedFile.replaceAll('href="/', `href="${rootPath}/`)
 		modifiedFile = modifiedFile.replaceAll('href="./', `href="${rootPath}/`)
