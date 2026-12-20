@@ -122,7 +122,8 @@ function getExtendedMeteorRuntimeConfig() {
 	// Read from the container env at request time, so it is never baked into the build
 	const posthog = getPostHogPublicConfig()
 
-	return `window.__meteor_runtime_config__ = (${JSON.stringify({
+	// Escape characters that could close the inline <script> or break JS parsing; JSON-equivalent, so values are unchanged
+	return `window.__meteor_runtime_config__ = (${escapeJsonForInlineScript({
 		ROOT_URL: process.env.ROOT_URL || '/',
 		ROOT_URL_PATH_PREFIX: getRootSubpath(),
 		...({
@@ -132,6 +133,15 @@ function getExtendedMeteorRuntimeConfig() {
 			...(posthog ? { posthog } : {}),
 		} satisfies IExtendedSettings),
 	})})`
+}
+
+function escapeJsonForInlineScript(value: unknown): string {
+	return JSON.stringify(value)
+		.replace(/</g, '\\u003c')
+		.replace(/>/g, '\\u003e')
+		.replace(/&/g, '\\u0026')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029')
 }
 
 async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, next: Koa.Next) {

@@ -6,6 +6,7 @@
 
 // App imports
 import * as fs from 'fs/promises'
+import * as os from 'os'
 
 import { setupPrometheusMetrics } from '@sofie-automation/corelib/dist/prometheus'
 import { stringifyError } from '@sofie-automation/shared-lib/dist/lib/stringifyError'
@@ -75,9 +76,12 @@ const ddpConnectionRegistry = createDdpConnectionRegistry()
 		// Flush queued events before exiting. Only hooked when enabled, to keep default signal behaviour otherwise
 		for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 			process.once(signal, () => {
-				shutdownPostHog()
+				// Bounded drain, then an explicit exit: re-raising the signal does not terminate node as PID 1
+				const timeout = new Promise<void>((resolve) => setTimeout(resolve, 5000).unref())
+				Promise.race([shutdownPostHog(), timeout])
 					.catch(() => undefined)
-					.finally(() => process.kill(process.pid, signal))
+					// eslint-disable-next-line n/no-process-exit
+					.finally(() => process.exit(128 + (os.constants.signals[signal] ?? 0)))
 			})
 		}
 	}

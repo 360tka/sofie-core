@@ -37,6 +37,8 @@ Sofie Core can report browser session replays and errors (browser and server) to
 
 Use an `https://` URL for `POSTHOG_API_HOST` (and `POSTHOG_SERVER_API_HOST`) in production: replays and exceptions travel over that hop, and a plain-HTTP LAN proxy sends them in cleartext even if the proxy itself talks TLS upstream. The `http://` example is only suitable on a trusted, isolated network.
 
+Unsetting `POSTHOG_KEY` and restarting Core only affects newly loaded pages: browser tabs that were already open keep reporting with the old settings until reloaded. To cut them off immediately, also stop the ingest proxy (or revoke the project token).
+
 Every event carries `app: 'sofie-core'`. Autocapture is off; pageviews, replay and exceptions are captured.
 
 ### Source maps
