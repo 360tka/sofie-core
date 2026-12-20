@@ -36,11 +36,22 @@ const { values, positionals } = parseArgs({
 		config: { type: 'string', short: 'c' },
 		format: { type: 'string', short: 'f' },
 		'output-file': { type: 'string', short: 'o' },
+		help: { type: 'boolean', short: 'h' },
+		version: { type: 'boolean', short: 'v' },
 	},
 })
 
-if (positionals.length > 0) {
+// These do something other than linting the repo, so must not be repeated with a target appended
+const runOnceOptions = ['print-config', 'stdin', 'inspect-config', 'env-info', 'init', 'mcp', 'help', 'version']
+
+if (positionals.length > 0 || runOnceOptions.some((name) => name in values)) {
 	process.exit(eslint(args))
+}
+
+// Each process only counts its own warnings, so a shared budget would silently pass when exceeded
+if (Number(values['max-warnings']) > 0) {
+	console.error('--max-warnings above 0 is only supported with a path, e.g. `yarn lint --max-warnings 5 packages/webui`')
+	process.exit(2)
 }
 
 const targets = [
