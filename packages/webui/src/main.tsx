@@ -17,10 +17,13 @@ import './client/lib/dev.js'
 import './client/lib/systemTime.js'
 
 import { logger } from './client/lib/logging.js'
+import { initPostHog } from './client/lib/posthog.js'
 import App from './client/ui/App.js'
 import { relativeToSiteRootUrl } from './client/url.js'
 
 import './client/lib/logStatus.js'
+
+initPostHog()
 
 if ('serviceWorker' in navigator) {
 	// Use the window load event to keep the page load performant

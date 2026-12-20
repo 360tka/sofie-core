@@ -81,9 +81,32 @@ jobs:
           yarn build
 
       - name: Build webui
+        env:
+          SOFIE_WEBUI_SOURCEMAPS: "true" # For the upload below, which also deletes them
         run: |
           yarn workspace @sofie-automation/webui build
           rm -Rf packages/webui/dist/dev # Remove some dev only assets
+
+      - name: Upload webui source maps to PostHog (optional)
+        # Skipped silently unless both secrets are set. Never fails the build.
+        env:
+          HOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_SOURCEMAP_API_KEY }}
+          HOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          # PostHog management host; set the POSTHOG_HOST repository variable for self-hosted PostHog
+          HOG_HOST: ${{ vars.POSTHOG_HOST || 'https://eu.posthog.com' }}
+        run: |
+          if [ -n "$HOG_PERSONAL_API_KEY" ] && [ -n "$HOG_PROJECT_ID" ]; then
+            # hog pinned + --ignore-scripts (binary ships as a platform optionalDependency).
+            # Release passed explicitly so it matches the image build.
+            HOG="$RUNNER_TEMP/hog/node_modules/.bin/hog"
+            REL=(--release-name sofie-core --release-version "${{ github.sha }}")
+            { npm install --ignore-scripts --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/hog" hog@1.3.4 \
+              && "$HOG" error-tracking inject packages/webui/dist "${REL[@]}" \
+              && "$HOG" error-tracking upload packages/webui/dist --kind js --delete-after "${REL[@]}"; } \
+              || echo "::warning::PostHog source map upload failed, continuing"
+          fi
+          # Never ship source maps in the image (hidden maps are emitted by the vite build)
+          find packages/webui/dist -name '*.map' -type f -delete
 
       - name: Persist Built Version information
         run: |

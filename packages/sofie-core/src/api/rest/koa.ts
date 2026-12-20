@@ -15,6 +15,7 @@ import { STANDALONE_DDP_SERVER_PATH } from '../../ddp-server/config'
 import { getRootSubpath, isInDevelopmentMode, public_dir } from '../../lib'
 import { getClientAddress } from '../../lib/clientAddress'
 import { logger } from '../../logging'
+import { getPostHogPublicConfig } from '../../posthog'
 import { ENABLE_HEADER_AUTH } from '../../security/auth'
 import { profiler } from '../profiler'
 import type { DDPClientConnection } from '../../ddp-server/types'
@@ -118,19 +119,32 @@ export function createKoaApp(): Koa {
  */
 function getExtendedMeteorRuntimeConfig() {
 	const versionExtended: string = PackageInfo.versionExtended || PackageInfo.version // package version
+	// Read from the container env at request time, so it is never baked into the build
+	const posthog = getPostHogPublicConfig()
 
-	return `window.__meteor_runtime_config__ = (${JSON.stringify({
+	// Escape characters that could close the inline <script> or break JS parsing; JSON-equivalent, so values are unchanged
+	return `window.__meteor_runtime_config__ = (${escapeJsonForInlineScript({
 		ROOT_URL: process.env.ROOT_URL || '/',
 		ROOT_URL_PATH_PREFIX: getRootSubpath(),
 		...({
 			sofieVersionExtended: versionExtended,
 			enableHeaderAuth: ENABLE_HEADER_AUTH,
 			DDP_DEFAULT_CONNECTION_URL: STANDALONE_DDP_SERVER_PATH,
+			...(posthog ? { posthog } : {}),
 		} satisfies IExtendedSettings),
 	})})`
 }
 
-async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, next: Koa.Next) {
+function escapeJsonForInlineScript(value: unknown): string {
+	return JSON.stringify(value)
+		.replace(/</g, '\\u003c')
+		.replace(/>/g, '\\u003e')
+		.replace(/&/g, '\\u0026')
+		.replace(/\u2028/g, '\\u2028')
+		.replace(/\u2029/g, '\\u2029')
+}
+
+export async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, next: Koa.Next): Promise<void> {
 	try {
 		// Read the file
 		const indexFileBuffer = await fs.readFile(webuiDir + '/index.html', 'utf8')
@@ -143,7 +157,8 @@ async function serveIndexHtml(webuiDir: string, ctx: Koa.ParameterizedContext, n
 		modifiedFile = modifiedFile.replace(
 			// Replace the http load with injected js, to avoid risk of issues where this load fails and the app gets confused
 			'<script type="text/javascript" src="/meteor-runtime-config.js"></script>',
-			`<script type="text/javascript">${getExtendedMeteorRuntimeConfig()}</script>`
+			// A function, so that `$` patterns in config values are not expanded by replace()
+			() => `<script type="text/javascript">${getExtendedMeteorRuntimeConfig()}</script>`
 		)
 		modifiedFile = modifiedFile.replaceAll('href="/', `href="${rootPath}/`)
 		modifiedFile = modifiedFile.replaceAll('href="./', `href="${rootPath}/`)

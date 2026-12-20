@@ -6,6 +6,7 @@
 
 // App imports
 import * as fs from 'fs/promises'
+import * as os from 'os'
 
 import { setupPrometheusMetrics } from '@sofie-automation/corelib/dist/prometheus'
 import { stringifyError } from '@sofie-automation/shared-lib/dist/lib/stringifyError'
@@ -42,6 +43,7 @@ import { registerAllApiMethods } from './methodRegistrations'
 import { MethodRegistry } from './methodRegistry'
 import { CURRENT_SYSTEM_VERSION } from './migration/currentSystemVersion'
 import { startPerformanceMonitor } from './performanceMonitor'
+import { initServerPostHog, shutdownPostHog } from './posthog'
 import { registerAllPublications } from './publicationRegistrations'
 import { PublicationRegistry } from './publicationRegistry'
 import { startupVerifyAllMethods } from './security/securityVerify'
@@ -69,6 +71,20 @@ const ddpConnectionRegistry = createDdpConnectionRegistry()
 
 ;(async () => {
 	console.log('process started') // This is a message all Sofie processes log upon startup
+
+	if (initServerPostHog()) {
+		// Flush queued events before exiting. Only hooked when enabled, to keep default signal behaviour otherwise
+		for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+			process.once(signal, () => {
+				// Bounded drain, then an explicit exit: re-raising the signal does not terminate node as PID 1
+				const timeout = new Promise<void>((resolve) => setTimeout(resolve, 5000).unref())
+				Promise.race([shutdownPostHog(), timeout])
+					.catch(() => undefined)
+					// eslint-disable-next-line n/no-process-exit
+					.finally(() => process.exit(128 + (os.constants.signals[signal] ?? 0)))
+			})
+		}
+	}
 
 	logger.info(`Core starting up`)
 	logger.info(`Core system version: "${CURRENT_SYSTEM_VERSION}"`)

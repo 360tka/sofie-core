@@ -1,5 +1,7 @@
 import * as React from 'react'
 
+import { capturePostHogException } from './posthog.js'
+
 interface IState {
 	error: {
 		error: Error
@@ -92,6 +94,7 @@ export class ErrorBoundary extends React.Component<React.PropsWithChildren<{}>, 
 	}
 
 	componentDidCatch(error: Error, info: React.ErrorInfo): void {
+		capturePostHogException(error, info.componentStack)
 		this.setState({
 			error: { error, info },
 		})

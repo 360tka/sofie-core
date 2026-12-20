@@ -57,6 +57,9 @@ export default defineConfig(({ command }) => ({
 		],
 	},
 	build: {
+		// Opt-in, for the error-tracking source map upload in CI. Anything left in dist gets served publicly.
+		// Hidden: not referenced from the bundles
+		sourcemap: process.env.SOFIE_WEBUI_SOURCEMAPS === 'true' ? 'hidden' : false,
 		commonjsOptions: {
 			include: [/shared-lib/, /meteor-lib/, /corelib/, /blueprints-integration/, /node_modules/],
 		},

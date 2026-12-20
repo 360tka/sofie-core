@@ -3,6 +3,6 @@
 # Run in production mode, unless it has been overridden
 export NODE_ENV="${NODE_ENV:-production}"
 
-# Start the server
+# Start the server. exec so node becomes PID 1 and receives SIGTERM (lets the PostHog drain run)
 cd /opt/core/packages/sofie-core
-node dist/main.js
+exec node dist/main.js
