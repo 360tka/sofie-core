@@ -64,6 +64,7 @@ jobs:
           node-version-file: ".node-version"
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -95,7 +96,7 @@ jobs:
           - shared-lib
           # - live-status-gateway-api # no tests yet
           - openapi
-        node-version: [22.x]
+        node-version: [26.x]
 
     steps:
       - uses: useblacksmith/checkout@v1
@@ -107,6 +108,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -145,6 +147,7 @@ jobs:
           node-version-file: ".node-version"
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -238,6 +241,8 @@ jobs:
           else
             echo "No NPM token provided, using trusted publishing"
           fi
+
+          npm install --global corepack@0.37.0
 
           corepack enable
 

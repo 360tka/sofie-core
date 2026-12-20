@@ -24,8 +24,8 @@ Follow these instructions to start up Sofie Core in development mode. (For produ
 
 ### Prerequisites
 
-- Install [Node.js](https://nodejs.org) 22 (using [nvm](https://github.com/nvm-sh/nvm) or [nvm-windows](https://github.com/coreybutler/nvm-windows) is the recommended way to install Node.js)
-- Enable [corepack](https://nodejs.org/api/corepack.html#corepack) (`corepack enable`) as administrator/root. If `corepack` is not found, you may need to install it first with `npm install --global corepack`
+- Install [Node.js](https://nodejs.org) 26 (using [nvm](https://github.com/nvm-sh/nvm) or [nvm-windows](https://github.com/coreybutler/nvm-windows) is the recommended way to install Node.js)
+- Install [corepack](https://nodejs.org/api/corepack.html#corepack) with `npm install --global corepack@0.37.0`, then enable it with `corepack enable` as administrator/root
 
 - If on Windows, you may need to `npm install --global windows-build-tools` but this is not always necessary
 

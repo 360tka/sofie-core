@@ -50,6 +50,7 @@ jobs:
       - name: Install dependencies
         if: steps.dependency-cache.outputs.cache-hit != 'true'
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
           yarn install
         env:
@@ -81,6 +82,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -136,6 +138,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -185,6 +188,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -357,6 +361,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Build
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -478,7 +483,7 @@ jobs:
 
   test-package-job-worker:
     # Split out: its test suite is heavier than all others combined
-    name: Test Package job-worker (Node 22.x)
+    name: Test Package job-worker (Node 26.x)
     needs: prepare-dependencies
     runs-on:
       group: sofie
@@ -488,10 +493,10 @@ jobs:
       - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
         uses: actions/cache/restore@v6
@@ -504,6 +509,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -526,7 +532,7 @@ jobs:
   test-packages:
     # One install+build covers all packages; the test suites themselves are
     # seconds each, so running them as separate jobs paid the install tax 11x
-    name: Test Packages (Node 22.x)
+    name: Test Packages (Node 26.x)
     needs: prepare-dependencies
     runs-on:
       group: sofie
@@ -536,10 +542,10 @@ jobs:
       - uses: useblacksmith/checkout@v1
         with:
           persist-credentials: false
-      - name: Use Node.js 22.x
+      - name: Use Node.js 26.x
         uses: actions/setup-node@v7
         with:
-          node-version: 22.x
+          node-version: 26.x
           mirror: https://nodejs.org/dist
       - name: restore node_modules
         uses: actions/cache/restore@v6
@@ -552,6 +558,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
@@ -608,6 +615,7 @@ jobs:
           key: ${{ runner.os }}-${{ hashFiles('yarn.lock') }}
       - name: Prepare Environment
         run: |
+          npm install --global corepack@0.37.0
           corepack enable
 
           yarn install
