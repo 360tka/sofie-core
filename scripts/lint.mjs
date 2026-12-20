@@ -44,7 +44,7 @@ const { values, positionals } = parseArgs({
 // These do something other than linting the repo, so must not be repeated with a target appended
 const runOnceOptions = ['print-config', 'stdin', 'inspect-config', 'env-info', 'init', 'mcp', 'help', 'version']
 
-if (positionals.length > 0 || runOnceOptions.some((name) => name in values)) {
+if (positionals.length > 0 || runOnceOptions.some((name) => (values[name] ?? 'false') !== 'false')) {
 	process.exit(eslint(args))
 }
 
