@@ -59,6 +59,7 @@ import {
 } from './playoutMetrics.js'
 import { TSRDeviceRegistry } from './tsrDeviceRegistry.js'
 import { getVmixPollerConfig, VmixInputPollerManager } from './vmix/VmixInputPollerManager.js'
+import { capturePostHogEvent, VmixRejectionWatcher } from './vmix/vmixRejections.js'
 
 const debug = Debug('playout-gateway')
 
@@ -99,6 +100,7 @@ export class TSRHandler {
 	private _debugStates: Map<string, object> = new Map()
 	private _pendingTimelineGeneratedAt: Map<string, number> = new Map()
 	private _vmixInputPollerManager = new VmixInputPollerManager()
+	private _vmixRejections = new VmixRejectionWatcher()
 
 	constructor(logger: Logger) {
 		this.logger = logger
@@ -449,6 +451,19 @@ export class TSRHandler {
 		})
 		this.tsr.connectionManager.on('connectionEvent:debug', (id, ...args) => {
 			const device = this._coreTsrHandlers[id]?._device
+
+			if (device?.deviceType === DeviceType.VMIX) {
+				const rejection = this._vmixRejections.onDebug(id, args)
+				if (rejection) {
+					this.logger.warn(`vMix rejected a command: ${rejection.reason}`, { rejection })
+					capturePostHogEvent('vmix_command_rejected', {
+						device_id: id,
+						device_name: device.deviceName,
+						reason: rejection.reason,
+						recent_commands: rejection.recentCommands,
+					})
+				}
+			}
 
 			if (!this._coreHandler.logDebug) {
 				return

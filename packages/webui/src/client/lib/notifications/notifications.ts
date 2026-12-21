@@ -20,6 +20,7 @@ import type { ProtectedString } from '@sofie-automation/shared-lib/dist/lib/prot
 
 import { MeteorCall } from '../../lib/meteorApi.js'
 import { LocalStorageProperty } from '../localStorage.js'
+import { capturePostHogNotification } from '../posthog.js'
 
 let reportNotificationsId: string | null = null
 
@@ -117,6 +118,7 @@ export class NotifierHandle {
 		this.handle = Tracker.nonreactive(() => {
 			return Tracker.autorun(() => {
 				this.result = source().get()
+				this.result.forEach(capturePostHogNotification)
 				notificationsDep.changed()
 			})
 		})
@@ -254,6 +256,7 @@ class NotificationCenter0 {
 		const id = notice.id || getRandomString()
 		notifications[id] = notice
 		notice.id = id
+		capturePostHogNotification(notice)
 		notificationsDep.changed()
 
 		if (!notice.persistent) {

@@ -8,6 +8,8 @@ export interface IPostHogPublicConfig {
 	uiHost?: string
 	/** If true, session replay masks all text */
 	maskText: boolean
+	/** If false, session replay records input values too (default true: masked) */
+	maskInputs?: boolean
 	environment?: string
 }
 

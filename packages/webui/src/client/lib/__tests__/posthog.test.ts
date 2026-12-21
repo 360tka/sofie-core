@@ -1,10 +1,10 @@
 import posthog from 'posthog-js'
 
-import { buildPostHogOptions, initPostHog } from '../posthog.js'
+import { buildPostHogOptions, capturePostHogNotification, initPostHog } from '../posthog.js'
 
 jest.mock('posthog-js', () => ({
 	__esModule: true,
-	default: { init: jest.fn(), register: jest.fn(), captureException: jest.fn() },
+	default: { init: jest.fn(), register: jest.fn(), captureException: jest.fn(), capture: jest.fn() },
 }))
 
 describe('posthog', () => {
@@ -22,6 +22,7 @@ describe('posthog', () => {
 			autocapture: false,
 			capture_exceptions: true,
 		})
+		expect(buildPostHogOptions({ ...base, maskInputs: false }).session_recording).toEqual({ maskAllInputs: false })
 	})
 
 	it('initialises once when configured', () => {
@@ -29,5 +30,24 @@ describe('posthog', () => {
 		initPostHog({ key: 'phc_x', apiHost: 'http://h', maskText: false })
 		expect(posthog.init).toHaveBeenCalledTimes(1)
 		expect(posthog.register).toHaveBeenCalledWith({ app: 'sofie-core', environment: 'studio' })
+	})
+
+	it('captures each toast once, with readable text', () => {
+		// initialised by the previous test
+		const notice = {
+			id: 'n1',
+			status: 1,
+			message: { key: 'Take failed: {{reason}}', args: { reason: 'boom' } },
+			source: 'rundown0',
+		}
+		capturePostHogNotification(notice)
+		capturePostHogNotification(notice)
+		expect(posthog.capture).toHaveBeenCalledTimes(1)
+		expect(posthog.capture).toHaveBeenCalledWith('sofie_notification', {
+			notification_id: 'n1',
+			level: 'critical',
+			message: 'Take failed: boom',
+			source: 'rundown0',
+		})
 	})
 })
