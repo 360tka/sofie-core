@@ -60,12 +60,16 @@ export function capturePostHogNotification(notice: {
 }): void {
 	if (!initialised || !notice.id || capturedNotificationIds.has(notice.id)) return
 	capturedNotificationIds.add(notice.id)
-	posthog.capture('sofie_notification', {
-		notification_id: notice.id,
-		level: NOTICE_LEVEL_NAMES[notice.status] ?? notice.status,
-		message: notificationText(notice.message),
-		source: notice.source as string | undefined, // ids are protected strings: plain strings at runtime
-	})
+	try {
+		posthog.capture('sofie_notification', {
+			notification_id: notice.id,
+			level: NOTICE_LEVEL_NAMES[notice.status] ?? notice.status,
+			message: notificationText(notice.message),
+			source: notice.source as string | undefined, // ids are protected strings: plain strings at runtime
+		})
+	} catch {
+		// telemetry must never break showing the notification (e.g. a circular message arg)
+	}
 }
 
 // Mirrors NoticeLevel (notifications.ts); kept local so this module stays dependency-free.
