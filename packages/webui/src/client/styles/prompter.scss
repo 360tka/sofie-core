@@ -353,3 +353,15 @@ body.prompter-scrollbar {
 		margin: 0 0.1em;
 	}
 }
+
+#prompter-sync-conflict {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	padding: 0.7em;
+	background: #c00;
+	color: #fff;
+	text-align: center;
+	z-index: 1000;
+}

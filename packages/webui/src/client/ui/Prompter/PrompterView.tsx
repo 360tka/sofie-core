@@ -42,8 +42,18 @@ import { PrompterControlManager } from './controller/manager.js'
 import { MdDisplay } from './Formatted/MdDisplay.js'
 import { PrompterAPI } from './prompter.js'
 import { PrompterControlButtons } from './PrompterControlButtons/PrompterControlButtons.js'
+import {
+	applySyncPosition,
+	getReadPosition,
+	isOlderSender,
+	isSyncSender,
+	prompterSyncChannelName,
+	readSyncPosition,
+	shouldFollow,
+} from './prompterSync.js'
 import type { Translated } from '../../lib/ReactMeteorData/ReactMeteorData.js'
 import type { PrompterData, PrompterDataPart, PrompterDataPiece } from './prompter.js'
+import type { PrompterSyncMessage, PrompterSyncRole, PrompterSyncSender } from './prompterSync.js'
 
 const DEFAULT_UPDATE_THROTTLE = 250 //ms
 const PIECE_MISSING_UPDATE_THROTTLE = 2000 //ms
@@ -57,6 +67,7 @@ interface PrompterConfig {
 	mode?: Array<PrompterConfigMode | string | undefined>
 	controlMode?: string
 	followTake?: boolean
+	sync?: PrompterSyncRole
 	fontSize?: number
 	margin?: number
 	controlButtons?: 'bottom' | 'left' | 'right' | 'top'
@@ -121,6 +132,8 @@ export interface AccessRequestCallback {
 
 interface IState {
 	accessRequestCallbacks: AccessRequestCallback[]
+	/** This tab is a sync controller, but an older controller tab is already open */
+	syncConflict?: boolean
 }
 
 function asArray<T>(value: T | T[] | null): T[] {
@@ -135,6 +148,8 @@ function asArray<T>(value: T | T[] | null): T[] {
 
 interface PrompterStore {
 	isFrozen: boolean
+	/** Viewer: the last position accepted from the controller, re-applied after local re-renders */
+	lastSync?: PrompterSyncMessage
 }
 
 type PrompterStoreRef = React.MutableRefObject<PrompterStore>
@@ -156,7 +171,14 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 	configOptions: PrompterConfig
 
 	// @ts-expect-error The manager inspects this instance
-	private _controller: PrompterControlManager
+	private _controller: PrompterControlManager | undefined
+
+	private _syncChannel: BroadcastChannel | null = null
+	private _syncHeartbeat: ReturnType<typeof setInterval> | undefined
+	private readonly _syncSender: PrompterSyncSender = {
+		startedAt: Date.now(),
+		tabId: Math.random().toString(36).slice(2),
+	}
 
 	private _lastAnimation: AnimationPlaybackControls | null = null
 
@@ -181,6 +203,7 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 			mode: asArray(queryParams['mode']),
 			controlMode: firstIfArray(queryParams['controlmode']) || undefined,
 			followTake: queryParams['followtake'] === '1',
+			sync: (['controller', 'viewer'] as const).find((role) => role === firstIfArray(queryParams['sync'])),
 			fontSize: parseInt(firstIfArray(queryParams['fontsize']) as string, 10) || undefined,
 			margin: parseInt(firstIfArray(queryParams['margin']) as string, 10) || undefined,
 			controlButtons: queryParams['controlButtons'] as PrompterConfig['controlButtons'],
@@ -241,7 +264,14 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 			addBlankLine: queryParams['adblankline'] === undefined ? true : queryParams['adblankline'] === '1',
 		}
 
-		this._controller = new PrompterControlManager(this)
+		if (this.configOptions.sync === 'viewer') {
+			// The viewer only follows the controller tab. A hidden overflow blocks wheel, keys and
+			// scrollbar, while the programmatic scrolling from sync still works
+			this.configOptions.followTake = false
+			this.configOptions.showScroll = false
+		} else {
+			this._controller = new PrompterControlManager(this)
+		}
 	}
 
 	DEBUG_controllerSpeed(speed: number): void {
@@ -294,6 +324,7 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 		// Disable the context menu:
 		document.addEventListener('contextmenu', this._onContextMenu)
 		window.addEventListener('scroll', this.onWindowScroll)
+		this.startSync()
 
 		this.triggerCheckCurrentTakeMarkers()
 		this.checkScrollToCurrent()
@@ -321,6 +352,48 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 		document.body.removeAttribute('data-bs-theme')
 		document.removeEventListener('contextmenu', this._onContextMenu)
 		window.removeEventListener('scroll', this.onWindowScroll)
+		clearInterval(this._syncHeartbeat)
+		this._syncChannel?.close()
+	}
+
+	private startSync() {
+		if (!this.configOptions.sync) return
+		const channel = new BroadcastChannel(prompterSyncChannelName(String(this.props.studioId)))
+		this._syncChannel = channel
+
+		if (this.configOptions.sync === 'viewer') {
+			let leader: { sender: PrompterSyncSender; seenAt: number } | null = null
+			channel.onmessage = (e: MessageEvent<PrompterSyncMessage>) => {
+				if (!isSyncSender(e.data)) return
+				const now = Date.now()
+				if (!shouldFollow(leader, e.data, now)) return
+				leader = { sender: e.data, seenAt: now }
+				this.context.current.lastSync = e.data
+				applySyncPosition(e.data, this.configOptions)
+			}
+			return
+		}
+
+		// Only one controller: the oldest tab wins, a newer one goes quiet and says so
+		channel.onmessage = (e: MessageEvent<PrompterSyncMessage>) => {
+			if (!isSyncSender(e.data) || e.data.tabId === this._syncSender.tabId) return
+			if (isOlderSender(e.data, this._syncSender)) {
+				clearInterval(this._syncHeartbeat)
+				this._syncChannel = null
+				channel.close()
+				this.setState({ syncConflict: true })
+			} else {
+				this.sendSync() // tell the newer controller we're here
+			}
+		}
+		channel.postMessage(this._syncSender satisfies PrompterSyncMessage)
+		// Heartbeat: brings late-opened viewers into position and covers content re-renders
+		this._syncHeartbeat = setInterval(this.sendSync, 500)
+	}
+
+	private sendSync = () => {
+		const position = readSyncPosition(this.configOptions)
+		this._syncChannel?.postMessage({ ...this._syncSender, ...position } satisfies PrompterSyncMessage)
 	}
 
 	componentDidUpdate(): void {
@@ -488,6 +561,7 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 	}
 
 	private onWindowScroll = () => {
+		if (this.configOptions.sync === 'controller') this.sendSync()
 		this.triggerCheckCurrentTakeMarkers()
 	}
 	private triggerCheckCurrentTakeMarkers = () => {
@@ -663,6 +737,11 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 							></div>
 						) : null}
 						{this.renderAccessRequestButtons()}
+						{this.state.syncConflict && (
+							<div id="prompter-sync-conflict">
+								{t('Another prompter controller tab is open. Close it, then reload this tab.')}
+							</div>
+						)}
 					</>
 				) : this.props.studio ? (
 					<StudioScreenSaver studioId={this.props.studio._id} screenName={t('Prompter Screen')} />
@@ -825,19 +904,7 @@ const PrompterContent = withTranslation()(
 		}
 
 		private getReadPosition(): number {
-			let readPosition = ((this.props.config.margin || 0) / 100) * window.innerHeight
-			switch (this.props.config.marker) {
-				case 'top':
-				case 'hide':
-					break
-				case 'center':
-					readPosition = window.innerHeight / 2
-					break
-				case 'bottom':
-					readPosition = window.innerHeight - readPosition
-					break
-			}
-			return readPosition
+			return getReadPosition(this.props.config)
 		}
 
 		getScrollAnchors = (): ScrollAnchor[] => {
@@ -1090,7 +1157,12 @@ const PrompterContent = withTranslation()(
 			_prevState: Readonly<{}>,
 			snapshot: PrompterSnapshot
 		) {
-			this.restoreScrollAnchor(snapshot)
+			// A viewer keeps the controller's position. Its own (continuation-aware) anchor only if that
+			// element isn't rendered yet or was emptied because a live continuation took over its script
+			const lastSync = this.props.config.sync === 'viewer' ? this.context.current.lastSync : undefined
+			const syncTarget = lastSync?.id ? document.getElementById(lastSync.id) : null
+			if (!lastSync || syncTarget?.classList.contains('empty') || !applySyncPosition(lastSync, this.props.config))
+				this.restoreScrollAnchor(snapshot)
 		}
 
 		private getPartStatus(prompterData: PrompterData, part: PrompterDataPart) {
