@@ -385,7 +385,7 @@ describe('lookahead offset integration', () => {
 				...lookaheadOffsetTestConstants.singleLayerPart,
 				pieceInstances: lookaheadOffsetTestConstants.singleLayerPart.pieces.map((piece) =>
 					wrapPieceToInstance(
-						piece as any,
+						piece,
 						'pA1' as any,
 						lookaheadOffsetTestConstants.singleLayerPart.partInstance._id
 					)

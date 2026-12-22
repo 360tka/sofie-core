@@ -4,12 +4,7 @@ import { ActionUserData, BlueprintExecuteActionResult } from '@sofie-automation/
 import { AdLibAction } from '@sofie-automation/corelib/dist/dataModel/AdlibAction'
 import { BucketAdLibAction } from '@sofie-automation/corelib/dist/dataModel/BucketAdLibAction'
 import { ExpectedPackageDBType } from '@sofie-automation/corelib/dist/dataModel/ExpectedPackages'
-import {
-	AdLibActionId,
-	BlueprintId,
-	BucketAdLibActionId,
-	RundownBaselineAdLibActionId,
-} from '@sofie-automation/corelib/dist/dataModel/Ids'
+import { BlueprintId } from '@sofie-automation/corelib/dist/dataModel/Ids'
 import { DBRundown } from '@sofie-automation/corelib/dist/dataModel/Rundown'
 import { RundownBaselineAdLibAction } from '@sofie-automation/corelib/dist/dataModel/RundownBaselineAdLibAction'
 import {
@@ -219,7 +214,7 @@ async function findActionDoc(context: JobContext, data: ExecuteActionProps) {
 	if (data.actionDocId === null) return undefined
 
 	const [adLibAction, baselineAdLibAction, bucketAdLibAction] = await Promise.all([
-		context.directCollections.AdLibActions.findOne(data.actionDocId as AdLibActionId, {
+		context.directCollections.AdLibActions.findOne(data.actionDocId, {
 			projection: {
 				_id: 1,
 				rundownId: 1,
@@ -232,26 +227,23 @@ async function findActionDoc(context: JobContext, data: ExecuteActionProps) {
 			| Pick<AdLibAction, '_id' | 'rundownId' | 'privateData' | 'publicData' | 'invalid' | 'onlyValidForBranding'>
 			| undefined
 		>,
-		context.directCollections.RundownBaselineAdLibActions.findOne(
-			data.actionDocId as RundownBaselineAdLibActionId,
-			{
-				projection: {
-					_id: 1,
-					rundownId: 1,
-					privateData: 1,
-					publicData: 1,
-					onlyValidForBranding: 1,
-					invalid: 1,
-				},
-			}
-		) as Promise<
+		context.directCollections.RundownBaselineAdLibActions.findOne(data.actionDocId, {
+			projection: {
+				_id: 1,
+				rundownId: 1,
+				privateData: 1,
+				publicData: 1,
+				onlyValidForBranding: 1,
+				invalid: 1,
+			},
+		}) as Promise<
 			| Pick<
 					RundownBaselineAdLibAction,
 					'_id' | 'rundownId' | 'privateData' | 'publicData' | 'invalid' | 'onlyValidForBranding'
 			  >
 			| undefined
 		>,
-		context.directCollections.BucketAdLibActions.findOne(data.actionDocId as BucketAdLibActionId, {
+		context.directCollections.BucketAdLibActions.findOne(data.actionDocId, {
 			projection: {
 				_id: 1,
 				bucketId: 1,

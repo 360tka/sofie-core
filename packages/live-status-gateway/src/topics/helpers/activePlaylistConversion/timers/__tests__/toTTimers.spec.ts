@@ -27,11 +27,11 @@ describe('toTTimers', () => {
 	})
 
 	it('does not throw for length 1 or 2 and places by index', () => {
-		expect(() => toTTimers([makeTimer(2)] as any)).not.toThrow()
-		expect(toTTimers([makeTimer(2)] as any).map((t) => t.index)).toEqual([1, 2, 3])
+		expect(() => toTTimers([makeTimer(2)])).not.toThrow()
+		expect(toTTimers([makeTimer(2)]).map((t) => t.index)).toEqual([1, 2, 3])
 
-		expect(() => toTTimers([makeTimer(1), makeTimer(3)] as any)).not.toThrow()
-		expect(toTTimers([makeTimer(1), makeTimer(3)] as any).map((t) => t.label)).toEqual(['Timer 1', '', 'Timer 3'])
+		expect(() => toTTimers([makeTimer(1), makeTimer(3)])).not.toThrow()
+		expect(toTTimers([makeTimer(1), makeTimer(3)]).map((t) => t.label)).toEqual(['Timer 1', '', 'Timer 3'])
 	})
 
 	it('is index-aware (out-of-order input lands in correct slots)', () => {

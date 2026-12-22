@@ -129,16 +129,17 @@ describe('conversionContext', () => {
 			pieceInstancesInPlaylistState: [makePieceInstance('x')],
 		})
 
-		expect(String(ctx.accessors.segmentsFindOne({ _id: protectString('segment0') } as any, {} as any)?._id)).toBe(
-			'segment0'
-		)
+		expect(String(ctx.accessors.segmentsFindOne({ _id: protectString('segment0') }, {})?._id)).toBe('segment0')
 		expect(
-			ctx.accessors.getActivePartInstances({ _id: protectString('playlist0') } as any, {
-				_id: protectString('pi0'),
-			}).length
+			ctx.accessors.getActivePartInstances(
+				{ _id: protectString('playlist0') },
+				{
+					_id: protectString('pi0'),
+				}
+			).length
 		).toBe(1)
-		expect(ctx.accessors.piecesFind({ _id: protectString('piece_x') } as any).length).toBe(1)
-		expect(ctx.accessors.pieceInstancesFind({ _id: protectString('x') } as any).length).toBe(1)
+		expect(ctx.accessors.piecesFind({ _id: protectString('piece_x') }).length).toBe(1)
+		expect(ctx.accessors.pieceInstancesFind({ _id: protectString('x') }).length).toBe(1)
 	})
 
 	it('getActivePartInstances omits reset part instances', () => {
@@ -157,12 +158,15 @@ describe('conversionContext', () => {
 		})
 
 		expect(
-			ctx.accessors.getActivePartInstances({ _id: protectString('playlist0') } as any).map((p) => String(p._id))
+			ctx.accessors.getActivePartInstances({ _id: protectString('playlist0') }).map((p) => String(p._id))
 		).toEqual(['pi0'])
 		expect(
-			ctx.accessors.getActivePartInstances({ _id: protectString('playlist0') } as any, {
-				_id: protectString('pi_reset'),
-			}).length
+			ctx.accessors.getActivePartInstances(
+				{ _id: protectString('playlist0') },
+				{
+					_id: protectString('pi_reset'),
+				}
+			).length
 		).toBe(0)
 	})
 
