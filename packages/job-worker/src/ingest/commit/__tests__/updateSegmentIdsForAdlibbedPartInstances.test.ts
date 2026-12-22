@@ -64,7 +64,7 @@ describe('updateSegmentsForAdlibbedPartInstances', () => {
 		const partModels = parts.map((part) =>
 			mock<IngestPartModel>(
 				{
-					part: part as any,
+					part: part,
 				},
 				mockOptions
 			)

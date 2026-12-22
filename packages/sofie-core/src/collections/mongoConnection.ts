@@ -1,3 +1,5 @@
+import * as os from 'os'
+
 import { Db, MongoClient } from 'mongodb'
 
 import { logger } from '../logging'
@@ -35,6 +37,9 @@ export function getMongoClient(): MongoClient {
 		const { uri } = parseMongoConnectionString()
 		client = new MongoClient(uri, {
 			ignoreUndefined: true,
+			// mongodb >=7.9 loads `os` via dynamic import(), which fails under jest's CJS vm and silently sends an
+			// empty handshake ("Missing required sub-document 'driver'"). Passing it in is identical at runtime.
+			runtimeAdapters: { os },
 		})
 	}
 	return client

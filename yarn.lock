@@ -11387,15 +11387,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:*, @types/react@npm:>=16.9.11":
-  version: 19.3.4
-  resolution: "@types/react@npm:19.3.4"
-  dependencies:
-    csstype: "npm:^3.2.2"
-  checksum: 10/ca995f733ed8919b0f40f57342ebe324c3aeaf44b0fbe61b988ac8a2c0da61781bc9b69c73fdd16de814bba64734112656bc089738ce5066ccf2ddcdeee22c0e
-  languageName: node
-  linkType: hard
-
 "@types/react@npm:^18.3.31":
   version: 18.3.33
   resolution: "@types/react@npm:18.3.33"

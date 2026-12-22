@@ -4,6 +4,7 @@
  * uniquely-named collection per test so files don't need to reboot mongo or clean up after each other.
  */
 import { randomBytes } from 'crypto'
+import * as os from 'os'
 
 import { Collection, Document, MongoClient } from 'mongodb'
 
@@ -14,7 +15,7 @@ export async function connectSharedMongoClient(): Promise<MongoClient> {
 		throw new Error('MONGO_URL is not set - the integration globalSetup (shared replset) did not run')
 	}
 	// Match the production driver options (see server/collections/mongoConnection.ts).
-	const client = new MongoClient(url, { ignoreUndefined: true })
+	const client = new MongoClient(url, { ignoreUndefined: true, runtimeAdapters: { os } })
 	await client.connect()
 	return client
 }
