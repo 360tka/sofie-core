@@ -1,4 +1,12 @@
-import { applySyncPosition, rangeAtTextOffset, readSyncPosition, textOffsetOf } from '../prompterSync'
+import {
+	applySyncPosition,
+	isOlderSender,
+	rangeAtTextOffset,
+	readSyncPosition,
+	shouldFollow,
+	SYNC_LEADER_TIMEOUT,
+	textOffsetOf,
+} from '../prompterSync'
 
 // jsdom has no layout (nor caretPositionFromPoint): take on-screen boxes from data attributes,
 // which exercises the whole-element fallback
@@ -38,20 +46,20 @@ describe('prompterSync', () => {
 	})
 
 	it('puts the same spot under the read line on an unmirrored viewer', () => {
-		applySyncPosition({ startedAt: 1, id: 'line_b', frac: 0.25 }, { marker: 'center' })
+		applySyncPosition({ startedAt: 1, tabId: 'a', id: 'line_b', frac: 0.25 }, { marker: 'center' })
 		// line_b at 225 on screen, centre read line at 200
 		expect(window.scrollBy).toHaveBeenCalledWith({ top: 25, behavior: 'instant' })
 	})
 
 	it('mirrors the spot on a vertically flipped viewer', () => {
-		applySyncPosition({ startedAt: 1, id: 'line_a', frac: 0.25 }, { marker: 'top', mirrorv: true })
+		applySyncPosition({ startedAt: 1, tabId: 'a', id: 'line_a', frac: 0.25 }, { marker: 'top', mirrorv: true })
 		// a quarter down as read = 3/4 down on screen = 175; flipped top read line = 400
 		expect(window.scrollBy).toHaveBeenCalledWith({ top: -225, behavior: 'instant' })
 	})
 
 	it('ignores hello messages and unknown elements', () => {
-		applySyncPosition({ startedAt: 1 }, {})
-		applySyncPosition({ startedAt: 1, id: 'nope', frac: 0 }, {})
+		applySyncPosition({ startedAt: 1, tabId: 'a' }, {})
+		applySyncPosition({ startedAt: 1, tabId: 'a', id: 'nope', frac: 0 }, {})
 		expect(window.scrollBy).not.toHaveBeenCalled()
 	})
 
@@ -64,5 +72,22 @@ describe('prompterSync', () => {
 		// clamped to the end, also just past it
 		expect(rangeAtTextOffset(el, 12)!.startOffset).toBe(6)
 		expect(rangeAtTextOffset(el, 999)!.startOffset).toBe(6)
+	})
+
+	it('orders controllers by start time, then tab id', () => {
+		expect(isOlderSender({ startedAt: 1, tabId: 'z' }, { startedAt: 2, tabId: 'a' })).toBe(true)
+		expect(isOlderSender({ startedAt: 1, tabId: 'a' }, { startedAt: 1, tabId: 'b' })).toBe(true)
+		expect(isOlderSender({ startedAt: 1, tabId: 'b' }, { startedAt: 1, tabId: 'a' })).toBe(false)
+	})
+
+	it('viewer follows only the oldest live controller', () => {
+		const old = { startedAt: 1, tabId: 'a' }
+		const newer = { startedAt: 2, tabId: 'b' }
+		expect(shouldFollow(null, newer, 0)).toBe(true)
+		expect(shouldFollow({ sender: old, seenAt: 0 }, old, 100)).toBe(true)
+		expect(shouldFollow({ sender: old, seenAt: 0 }, newer, 100)).toBe(false)
+		expect(shouldFollow({ sender: newer, seenAt: 0 }, old, 100)).toBe(true)
+		// the old controller went silent: the newer one takes over
+		expect(shouldFollow({ sender: old, seenAt: 0 }, newer, SYNC_LEADER_TIMEOUT + 1)).toBe(true)
 	})
 })

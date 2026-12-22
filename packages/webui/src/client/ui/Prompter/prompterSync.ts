@@ -8,9 +8,14 @@
 
 export type PrompterSyncRole = 'controller' | 'viewer'
 
-export interface PrompterSyncMessage {
-	/** Identifies the sending controller tab; the lowest value wins. Unique per tab */
+export interface PrompterSyncSender {
+	/** When the sending controller tab started; the oldest controller wins */
 	startedAt: number
+	/** Random per tab, breaks ties between tabs started in the same millisecond */
+	tabId: string
+}
+
+export interface PrompterSyncMessage extends PrompterSyncSender {
 	/** Element id under the read line. Absent for the "hello" sent on startup */
 	id?: string
 	/** Character offset into the element's text, when the read line is on text */
@@ -23,6 +28,30 @@ export interface PrompterSyncConfig {
 	margin?: number
 	marker?: 'center' | 'top' | 'bottom' | 'hide'
 	mirrorv?: boolean
+}
+
+export function isOlderSender(a: PrompterSyncSender, b: PrompterSyncSender): boolean {
+	return a.startedAt < b.startedAt || (a.startedAt === b.startedAt && a.tabId < b.tabId)
+}
+
+export function isSyncSender(msg: unknown): msg is PrompterSyncSender {
+	const m = msg as PrompterSyncSender | null
+	return typeof m?.startedAt === 'number' && typeof m.tabId === 'string'
+}
+
+/** Controllers send a heartbeat every 500 ms; one silent for longer than this has gone */
+export const SYNC_LEADER_TIMEOUT = 1500
+
+/**
+ * Viewer side: follow only the oldest controller, so a second controller tab that sends before it
+ * has heard of the first can't move the display. Take over from a leader that went silent.
+ */
+export function shouldFollow(
+	leader: { sender: PrompterSyncSender; seenAt: number } | null,
+	msg: PrompterSyncSender,
+	now: number
+): boolean {
+	return !leader || now - leader.seenAt > SYNC_LEADER_TIMEOUT || !isOlderSender(leader.sender, msg)
 }
 
 export function prompterSyncChannelName(studioId: string): string {
@@ -105,7 +134,9 @@ function caretAt(x: number, y: number): { node: Node; offset: number } | null {
 }
 
 /** Controller side: what is under the read line right now */
-export function readSyncPosition(config: PrompterSyncConfig): Omit<PrompterSyncMessage, 'startedAt'> | null {
+export function readSyncPosition(
+	config: PrompterSyncConfig
+): Omit<PrompterSyncMessage, keyof PrompterSyncSender> | null {
 	const readY = visualReadPosition(config)
 
 	// The smallest (innermost) element with an id that the read line crosses

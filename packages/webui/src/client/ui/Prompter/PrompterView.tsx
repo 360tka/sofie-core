@@ -42,10 +42,18 @@ import { PrompterControlManager } from './controller/manager.js'
 import { MdDisplay } from './Formatted/MdDisplay.js'
 import { PrompterAPI } from './prompter.js'
 import { PrompterControlButtons } from './PrompterControlButtons/PrompterControlButtons.js'
-import { applySyncPosition, getReadPosition, prompterSyncChannelName, readSyncPosition } from './prompterSync.js'
+import {
+	applySyncPosition,
+	getReadPosition,
+	isOlderSender,
+	isSyncSender,
+	prompterSyncChannelName,
+	readSyncPosition,
+	shouldFollow,
+} from './prompterSync.js'
 import type { Translated } from '../../lib/ReactMeteorData/ReactMeteorData.js'
 import type { PrompterData, PrompterDataPart, PrompterDataPiece } from './prompter.js'
-import type { PrompterSyncMessage, PrompterSyncRole } from './prompterSync.js'
+import type { PrompterSyncMessage, PrompterSyncRole, PrompterSyncSender } from './prompterSync.js'
 
 const DEFAULT_UPDATE_THROTTLE = 250 //ms
 const PIECE_MISSING_UPDATE_THROTTLE = 2000 //ms
@@ -165,8 +173,10 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 
 	private _syncChannel: BroadcastChannel | null = null
 	private _syncHeartbeat: ReturnType<typeof setInterval> | undefined
-	// Random fraction breaks ties between tabs opened in the same millisecond
-	private readonly _syncStartedAt = Date.now() + Math.random()
+	private readonly _syncSender: PrompterSyncSender = {
+		startedAt: Date.now(),
+		tabId: Math.random().toString(36).slice(2),
+	}
 
 	private _lastAnimation: AnimationPlaybackControls | null = null
 
@@ -253,8 +263,10 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 		}
 
 		if (this.configOptions.sync === 'viewer') {
-			// The viewer only follows the controller tab
+			// The viewer only follows the controller tab. A hidden overflow blocks wheel, keys and
+			// scrollbar, while the programmatic scrolling from sync still works
 			this.configOptions.followTake = false
+			this.configOptions.showScroll = false
 		} else {
 			this._controller = new PrompterControlManager(this)
 		}
@@ -348,30 +360,37 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 		this._syncChannel = channel
 
 		if (this.configOptions.sync === 'viewer') {
-			channel.onmessage = (e: MessageEvent<PrompterSyncMessage>) => applySyncPosition(e.data, this.configOptions)
+			let leader: { sender: PrompterSyncSender; seenAt: number } | null = null
+			channel.onmessage = (e: MessageEvent<PrompterSyncMessage>) => {
+				if (!isSyncSender(e.data)) return
+				const now = Date.now()
+				if (!shouldFollow(leader, e.data, now)) return
+				leader = { sender: e.data, seenAt: now }
+				applySyncPosition(e.data, this.configOptions)
+			}
 			return
 		}
 
 		// Only one controller: the oldest tab wins, a newer one goes quiet and says so
 		channel.onmessage = (e: MessageEvent<PrompterSyncMessage>) => {
-			if (typeof e.data?.startedAt !== 'number') return
-			if (e.data.startedAt < this._syncStartedAt) {
+			if (!isSyncSender(e.data) || e.data.tabId === this._syncSender.tabId) return
+			if (isOlderSender(e.data, this._syncSender)) {
 				clearInterval(this._syncHeartbeat)
 				this._syncChannel = null
 				channel.close()
 				this.setState({ syncConflict: true })
-			} else if (e.data.startedAt > this._syncStartedAt) {
+			} else {
 				this.sendSync() // tell the newer controller we're here
 			}
 		}
-		channel.postMessage({ startedAt: this._syncStartedAt } satisfies PrompterSyncMessage)
+		channel.postMessage(this._syncSender satisfies PrompterSyncMessage)
 		// Heartbeat: brings late-opened viewers into position and covers content re-renders
 		this._syncHeartbeat = setInterval(this.sendSync, 500)
 	}
 
 	private sendSync = () => {
 		const position = readSyncPosition(this.configOptions)
-		this._syncChannel?.postMessage({ startedAt: this._syncStartedAt, ...position } satisfies PrompterSyncMessage)
+		this._syncChannel?.postMessage({ ...this._syncSender, ...position } satisfies PrompterSyncMessage)
 	}
 
 	componentDidUpdate(): void {
