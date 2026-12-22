@@ -61,6 +61,8 @@ describe('prompterSync', () => {
 		expect(range.startContainer.textContent).toBe(' world')
 		expect(range.startOffset).toBe(2)
 		expect(textOffsetOf(el, range.startContainer, range.startOffset)).toBe(7)
-		expect(rangeAtTextOffset(el, 999)!.startOffset).toBe(6) // clamped to the end
+		// clamped to the end, also just past it
+		expect(rangeAtTextOffset(el, 12)!.startOffset).toBe(6)
+		expect(rangeAtTextOffset(el, 999)!.startOffset).toBe(6)
 	})
 })

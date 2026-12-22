@@ -76,15 +76,18 @@ export function textOffsetOf(el: HTMLElement, node: Node, nodeOffset: number): n
 /** Collapsed range at the `offset`-th text character of `el` (clamped to its end) */
 export function rangeAtTextOffset(el: HTMLElement, offset: number): Range | null {
 	const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+	const range = document.createRange()
 	let last: Text | null = null
 	for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
 		last = node
-		if (offset <= node.length) break
+		if (offset <= node.length) {
+			range.setStart(node, offset)
+			return range
+		}
 		offset -= node.length
 	}
 	if (!last) return null
-	const range = document.createRange()
-	range.setStart(last, Math.min(offset, last.length))
+	range.setStart(last, last.length)
 	return range
 }
 
@@ -133,7 +136,7 @@ export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSync
 	if (!el) return
 
 	let rect: DOMRect | undefined
-	if (typeof msg.offset === 'number') rect = rangeAtTextOffset(el, msg.offset)?.getBoundingClientRect()
+	if (typeof msg.offset === 'number' && msg.offset >= 0) rect = rangeAtTextOffset(el, msg.offset)?.getBoundingClientRect()
 	if (!rect || rect.height <= 0) rect = el.getBoundingClientRect()
 
 	window.scrollBy({ top: yAt(msg.frac, rect, config.mirrorv) - visualReadPosition(config), behavior: 'instant' })
