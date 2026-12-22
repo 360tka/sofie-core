@@ -39,6 +39,7 @@ export function parsePostHogEnv(
 			apiHost,
 			uiHost: clean(env.POSTHOG_UI_HOST),
 			maskText: clean(env.POSTHOG_MASK_TEXT)?.toLowerCase() === 'true',
+			maskInputs: clean(env.POSTHOG_MASK_INPUTS)?.toLowerCase() !== 'false',
 			environment: clean(env.POSTHOG_ENVIRONMENT),
 		},
 		serverApiHost: clean(env.POSTHOG_SERVER_API_HOST) ?? apiHost,

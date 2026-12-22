@@ -18,7 +18,7 @@ export function buildPostHogOptions(config: IPostHogPublicConfig): Partial<PostH
 		capture_exceptions: true,
 		disable_session_recording: false,
 		session_recording: {
-			maskAllInputs: true,
+			maskAllInputs: config.maskInputs !== false,
 			...(config.maskText ? { maskTextSelector: '*' } : {}),
 		},
 	}
@@ -45,4 +45,48 @@ export function initPostHog(config: IPostHogPublicConfig | undefined = POSTHOG_C
 export function capturePostHogException(error: unknown, componentStack?: string | null): void {
 	if (!initialised) return
 	posthog.captureException(error, { componentStack })
+}
+
+/**
+ * Send a Notification Center toast to PostHog as a `sofie_notification` event, once per id.
+ * Toasts (e.g. a failed Take) otherwise leave no trace in any log.
+ */
+const capturedNotificationIds = new Set<string>()
+export function capturePostHogNotification(notice: {
+	id: string | undefined
+	status: number
+	message: unknown
+	source: unknown
+}): void {
+	if (!initialised || !notice.id || capturedNotificationIds.has(notice.id)) return
+	capturedNotificationIds.add(notice.id)
+	try {
+		posthog.capture('sofie_notification', {
+			notification_id: notice.id,
+			level: NOTICE_LEVEL_NAMES[notice.status] ?? notice.status,
+			message: notificationText(notice.message),
+			source: notice.source as string | undefined, // ids are protected strings: plain strings at runtime
+		})
+	} catch {
+		// telemetry must never break showing the notification (e.g. a circular message arg)
+	}
+}
+
+// Mirrors NoticeLevel (notifications.ts); kept local so this module stays dependency-free.
+const NOTICE_LEVEL_NAMES: Record<number, string> = { 1: 'critical', 2: 'warning', 4: 'notification', 8: 'tip' }
+
+function notificationText(message: unknown): string {
+	if (typeof message === 'string') return message
+	// React elements also carry a `key` (usually null) — check them first.
+	if (message && typeof message === 'object' && '$$typeof' in message) return '[react node]'
+	if (message && typeof message === 'object' && 'key' in message) {
+		const { key, args } = message as { key: string; args?: Record<string, unknown> }
+		return String(key).replace(/{{\s*(\w+)\s*}}/g, (_m, name: string) => {
+			const v = args?.[name]
+			if (v === undefined) return `{{${name}}}`
+			return typeof v === 'string' ? v : JSON.stringify(v)
+		})
+	}
+	// shortcut: JSX messages are sent as a marker only; render to text if they turn out to matter.
+	return message == null ? '' : '[react node]'
 }
