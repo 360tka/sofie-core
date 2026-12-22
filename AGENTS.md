@@ -36,7 +36,7 @@ All commands run from the repo root unless noted.
 | Start dev (Core server + dev MongoDB + Vite + watchers) | `yarn dev` |
 | Full setup + dev | `yarn start` |
 | Unit tests (all packages except `@sofie-automation/openapi`) | `yarn unit` |
-| OpenAPI tests (generates + starts a test server) | `yarn workspace @sofie-automation/openapi unit` |
+| OpenAPI tests (generates client + test server; **needs Java**, see `packages/openapi/README.md`) | `yarn workspace @sofie-automation/openapi genclient:ts && yarn workspace @sofie-automation/openapi unit` |
 | Core integration tests (real MongoDB) | `cd packages/sofie-core && yarn run -T jest --selectProjects integration` |
 | Lint (all) | `yarn lint` |
 | Reset everything | `yarn reset` then `yarn start` |
