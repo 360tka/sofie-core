@@ -4,13 +4,13 @@
 
 ### Product overview
 
-Sofie Core is a Meteor/Node.js monorepo for TV studio automation. The main dev stack is:
+Sofie Core is a Node.js monorepo (Meteor was removed upstream in Sofie-Automation/sofie-core#1805; the server lives in `packages/sofie-core`) for TV studio automation. The main dev stack is:
 
 | Service | Port | Purpose |
 |---------|------|---------|
-| Meteor server | 3000 | Backend API, DDP, job-worker host |
-| Vite WebUI | 3005 | React frontend (proxies API to Meteor) |
-| Embedded MongoDB | (Meteor-managed) | Primary datastore in dev |
+| Core server (`packages/sofie-core`) | 3000 | Backend API, DDP, job-worker host |
+| Vite WebUI | 3005 | React frontend (proxies API to the Core server) |
+| Dev MongoDB | (spawned by `yarn dev`) | `mongodb-memory-server` replica set, data under the dev data dir (`packages/sofie-core/scripts/dev-mongo.mjs`) |
 
 See `DEVELOPER.md` for full developer documentation.
 
@@ -18,22 +18,12 @@ See `DEVELOPER.md` for full developer documentation.
 
 - Requires **Node.js >= 22.20.0** (`.nvmrc` / `.node-version`: `22.22.0`).
 - Uses **Yarn 4.14.1** via corepack (`packageManager` in root `package.json`).
-- On Cloud Agent VMs, `/exec-daemon/node` may shadow nvm. **Prepend nvm's bin to PATH** before running yarn/meteor:
+- On Cloud Agent VMs, `/exec-daemon/node` may shadow nvm. **Prepend nvm's bin to PATH** before running yarn:
 
 ```bash
 export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use 22.22.0
 export PATH="$NVM_DIR/versions/node/v22.22.0/bin:/usr/local/bin:$PATH"
 ```
-
-### Meteor (one-time VM setup)
-
-`yarn install` postinstall runs `meteor npm install` and **requires Meteor 3.4.1** on PATH:
-
-```bash
-curl -s "https://install.meteor.com/?release=3.4.1" | sh
-```
-
-Meteor installs to `~/.meteor` with a launcher at `/usr/local/bin/meteor`.
 
 ### Common commands
 
@@ -43,10 +33,10 @@ All commands run from the repo root unless noted.
 |------|---------|
 | Install deps | `yarn install` |
 | Build packages | `node ./scripts/install-and-build.mjs` |
-| Start dev (Meteor + Vite + watchers) | `yarn dev` |
+| Start dev (Core server + dev MongoDB + Vite + watchers) | `yarn dev` |
 | Full setup + dev | `yarn start` |
-| Package unit tests | `yarn unit:packages` |
-| Meteor unit tests | `yarn unit:meteor` |
+| Unit tests (all packages) | `yarn unit` |
+| Core integration tests (real MongoDB) | `cd packages/sofie-core && yarn run -T jest --selectProjects integration` |
 | Lint (all) | `yarn lint` |
 | Reset everything | `yarn reset` then `yarn start` |
 
@@ -66,9 +56,9 @@ Use a **tmux session** for `yarn dev` — it is long-running and starts multiple
 
 ### Gotchas
 
-- First `yarn install` is slow (Meteor + monorepo packages).
+- First `yarn install` is slow (monorepo packages).
 - `NODE_ENV` must **not** be `production` during install.
-- `yarn dev --ui-only` reduces CPU/memory if you only edit WebUI/Meteor code.
+- `yarn dev --ui-only` reduces CPU/memory if you only edit WebUI or Core server code (skips the package/worker watchers).
 - Pre-commit hook runs `yarn lint-staged` (via husky).
 - **Caspar AMCP patches are dormant:** `.yarn/patches/` (repo root) ships
   `casparcg-connection-*.patch` (emits `DECKLINK DEVICE <n>` for PlayDecklink/LoadbgDecklink)
