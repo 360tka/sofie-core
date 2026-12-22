@@ -1157,9 +1157,12 @@ const PrompterContent = withTranslation()(
 			_prevState: Readonly<{}>,
 			snapshot: PrompterSnapshot
 		) {
-			// A viewer keeps the controller's position; its own anchor only if that isn't rendered (yet)
+			// A viewer keeps the controller's position. Its own (continuation-aware) anchor only if that
+			// element isn't rendered yet or was emptied because a live continuation took over its script
 			const lastSync = this.props.config.sync === 'viewer' ? this.context.current.lastSync : undefined
-			if (!lastSync || !applySyncPosition(lastSync, this.props.config)) this.restoreScrollAnchor(snapshot)
+			const syncTarget = lastSync?.id ? document.getElementById(lastSync.id) : null
+			if (!lastSync || syncTarget?.classList.contains('empty') || !applySyncPosition(lastSync, this.props.config))
+				this.restoreScrollAnchor(snapshot)
 		}
 
 		private getPartStatus(prompterData: PrompterData, part: PrompterDataPart) {
