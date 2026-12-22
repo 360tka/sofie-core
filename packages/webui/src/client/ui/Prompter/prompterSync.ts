@@ -136,7 +136,8 @@ export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSync
 	if (!el) return
 
 	let rect: DOMRect | undefined
-	if (typeof msg.offset === 'number' && msg.offset >= 0) rect = rangeAtTextOffset(el, msg.offset)?.getBoundingClientRect()
+	if (typeof msg.offset === 'number' && msg.offset >= 0)
+		rect = rangeAtTextOffset(el, msg.offset)?.getBoundingClientRect()
 	if (!rect || rect.height <= 0) rect = el.getBoundingClientRect()
 
 	window.scrollBy({ top: yAt(msg.frac, rect, config.mirrorv) - visualReadPosition(config), behavior: 'instant' })
