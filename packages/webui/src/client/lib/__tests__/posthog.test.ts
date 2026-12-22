@@ -33,7 +33,7 @@ describe('posthog', () => {
 	})
 
 	it('captures each toast once, with readable text', () => {
-		// initialised by the previous test
+		initPostHog({ key: 'phc_x', apiHost: 'http://h', maskText: false })
 		const notice = {
 			id: 'n1',
 			status: 1,
@@ -49,5 +49,19 @@ describe('posthog', () => {
 			message: 'Take failed: boom',
 			source: 'rundown0',
 		})
+	})
+
+	it('sends React element messages as a marker, not their React key', () => {
+		initPostHog({ key: 'phc_x', apiHost: 'http://h', maskText: false })
+		capturePostHogNotification({
+			id: 'n2',
+			status: 2,
+			message: { $$typeof: Symbol.for('react.element'), key: null },
+			source: undefined,
+		})
+		expect(posthog.capture).toHaveBeenLastCalledWith(
+			'sofie_notification',
+			expect.objectContaining({ message: '[react node]' })
+		)
 	})
 })

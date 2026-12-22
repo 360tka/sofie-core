@@ -32,12 +32,15 @@ Sofie Core can report browser session replays and errors (browser and server) to
 | `POSTHOG_API_HOST` | Ingest URL reachable **from the browser**, e.g. `http://10.33.182.246:3020` (a LAN reverse proxy). Required when `POSTHOG_KEY` is set; if missing, PostHog is disabled and a warning is logged. |
 | `POSTHOG_SERVER_API_HOST` | Optional ingest URL for the Node server SDK. Defaults to `POSTHOG_API_HOST`. |
 | `POSTHOG_UI_HOST` | Optional PostHog UI URL, e.g. `https://eu.posthog.com` (passed as `ui_host`). |
-| `POSTHOG_MASK_TEXT` | Set to `true` to mask all text in session replays. Inputs are always masked. |
+| `POSTHOG_MASK_TEXT` | Set to `true` to mask all text in session replays. Default: text is recorded. |
+| `POSTHOG_MASK_INPUTS` | Input values are masked in session replays by default. Set to `false` to record them too (debugging only: typed values such as login fields then leave the site). |
 | `POSTHOG_ENVIRONMENT` | Optional free text, sent as the `environment` property on every event, e.g. `studio`. |
 
 Use an `https://` URL for `POSTHOG_API_HOST` (and `POSTHOG_SERVER_API_HOST`) in production: replays and exceptions travel over that hop, and a plain-HTTP LAN proxy sends them in cleartext even if the proxy itself talks TLS upstream. The `http://` example is only suitable on a trusted, isolated network.
 
-Unsetting `POSTHOG_KEY` and restarting Core only affects newly loaded pages: browser tabs that were already open keep reporting with the old settings until reloaded. To cut them off immediately, also stop the ingest proxy (or revoke the project token).
+Unsetting `POSTHOG_KEY` (or changing `POSTHOG_MASK_TEXT` / `POSTHOG_MASK_INPUTS`) and restarting Core only affects newly loaded pages: browser tabs that were already open keep reporting with the old settings until reloaded. To restore masking or cut them off immediately, reload those tabs, or stop the ingest proxy (or revoke the project token).
+
+Besides replays and exceptions, every Notification Center notice is sent as a `sofie_notification` event with its level, full text and source id. Replay masking does not apply to these events: notice texts can include rundown, playlist and NRCS names and backend error messages. Leave `POSTHOG_KEY` unset if that content must stay on site.
 
 Every event carries `app: 'sofie-core'`. Autocapture is off; pageviews, replay and exceptions are captured.
 

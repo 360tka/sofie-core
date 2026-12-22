@@ -77,6 +77,8 @@ const NOTICE_LEVEL_NAMES: Record<number, string> = { 1: 'critical', 2: 'warning'
 
 function notificationText(message: unknown): string {
 	if (typeof message === 'string') return message
+	// React elements also carry a `key` (usually null) — check them first.
+	if (message && typeof message === 'object' && '$$typeof' in message) return '[react node]'
 	if (message && typeof message === 'object' && 'key' in message) {
 		const { key, args } = message as { key: string; args?: Record<string, unknown> }
 		return String(key).replace(/{{\s*(\w+)\s*}}/g, (_m, name: string) => {
