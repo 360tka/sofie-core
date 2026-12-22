@@ -40,7 +40,7 @@ Open two prompter tabs in the same browser on the same computer (for example, on
 - Operator tab: `?sync=controller` plus the usual `mode`, `fontsize`, `marker` and so on.
 - Talent tab: `?sync=viewer` plus any of `mirror=1`, `mirrorv=1` or both (both = rotated 180°).
 
-The viewer follows the controller's position on every scroll frame and ignores input devices and `followtake`. Positions are matched per text line, so the windows may differ in size. They match pixel for pixel when the viewer uses the same window size, `fontsize` and `margin`. Give the viewer the same `marker` as the controller: a vertically mirrored viewer places the read line at the mirrored spot. More than one viewer is fine. Only one controller per studio is allowed: a second controller tab shows a warning and does not send.
+The viewer follows the controller's position on every scroll frame and ignores input devices and `followtake`. Positions are matched by the character under the read line, so the windows may differ in size and wrap the text differently. Give the viewer the same `marker` (and `margin`) as the controller: a vertically mirrored viewer reads at the mirrored spot. On mirrored views, hide the marker graphic (`showmarker=0`), because it does not land on the read line under mirroring. More than one viewer is fine. Only one controller per studio is allowed: a second controller tab shows a warning and does not send.
 
 Example: `http://127.0.0.1/prompter/studio0/?sync=viewer&mirror=1&fontsize=20&marker=center`
 

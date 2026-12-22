@@ -1,18 +1,21 @@
 /**
  * Keeps a "viewer" prompter tab scrolled exactly like the "controller" tab in the same browser
- * (?sync=controller / ?sync=viewer). Positions are exchanged as "which element is under the read
- * marker, and how far through it", in layout coordinates, so the viewer may be mirrored and have
- * a different window size.
+ * (?sync=controller / ?sync=viewer). The position is exchanged as "which character of which script
+ * element is under the read line, and how far through that visual line", so the viewer may be
+ * mirrored and wrap its text differently. All maths is in on-screen (transformed) coordinates:
+ * scrolling moves a mirrored .prompter by the same amount as an unmirrored one.
  */
 
 export type PrompterSyncRole = 'controller' | 'viewer'
 
 export interface PrompterSyncMessage {
-	/** When the sending controller tab started; the oldest controller wins */
+	/** Identifies the sending controller tab; the lowest value wins. Unique per tab */
 	startedAt: number
-	/** Element id under the read marker. Absent for the "hello" sent on startup */
+	/** Element id under the read line. Absent for the "hello" sent on startup */
 	id?: string
-	/** 0..1, how far through that element the read marker is */
+	/** Character offset into the element's text, when the read line is on text */
+	offset?: number
+	/** 0..1 down the visual text line at `offset` (or down the whole element without it), as read */
 	frac?: number
 }
 
@@ -44,58 +47,94 @@ export function getReadPosition(config: PrompterSyncConfig): number {
 }
 
 /**
- * Maps a document Y between layout and on-screen position. A vertical flip (mirrorv, alone or with
- * mirror = rotate 180°) mirrors around the centre of the .prompter element. Its own inverse.
+ * Where the read line is on screen. A vertically mirrored screen reads at the mirrored spot.
+ * Viewport-based on purpose: the rendered .read-marker is `position: fixed` inside the transformed
+ * .prompter, so on a mirrored screen it sits against the whole document, not the viewport.
  */
-export function flipY(y: number, flipped: boolean | undefined, prompterTop: number, prompterHeight: number): number {
-	return flipped ? 2 * prompterTop + prompterHeight - y : y
-}
-
-function layoutTop(el: HTMLElement): number {
-	// offsetTop ignores CSS transforms, unlike getBoundingClientRect
-	let y = 0
-	for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) y += e.offsetTop
-	return y
-}
-
-function prompterBox(): { top: number; height: number } | null {
-	const prompter = document.querySelector<HTMLElement>('.prompter')
-	return prompter ? { top: layoutTop(prompter), height: prompter.offsetHeight } : null
-}
-
-/** On-screen read-marker position: a vertically mirrored screen shows it mirrored too */
 function visualReadPosition(config: PrompterSyncConfig): number {
 	const readPosition = getReadPosition(config)
 	return config.mirrorv ? window.innerHeight - readPosition : readPosition
 }
 
-/** Controller side: what is under the read marker right now */
-export function readSyncPosition(config: PrompterSyncConfig): Pick<PrompterSyncMessage, 'id' | 'frac'> | null {
-	const box = prompterBox()
-	if (!box) return null
-	const readY = flipY(window.scrollY + visualReadPosition(config), config.mirrorv, box.top, box.height)
-
-	// The smallest (innermost) element with an id that contains the read line
-	let best: { id: string; top: number; height: number } | null = null
-	for (const el of document.querySelectorAll<HTMLElement>('.prompter [id]')) {
-		const height = el.offsetHeight
-		if (!height || (best && height >= best.height)) continue
-		const top = layoutTop(el)
-		if (top <= readY && readY < top + height) best = { id: el.id, top, height }
-	}
-	return best ? { id: best.id, frac: (readY - best.top) / best.height } : null
+/** "Down the line as read" from an on-screen box: upside down when mirrored vertically */
+function fracIn(y: number, rect: { top: number; height: number }, mirrorv: boolean | undefined): number {
+	const frac = (y - rect.top) / rect.height
+	return mirrorv ? 1 - frac : frac
+}
+function yAt(frac: number, rect: { top: number; height: number }, mirrorv: boolean | undefined): number {
+	return rect.top + (mirrorv ? 1 - frac : frac) * rect.height
 }
 
-/** Viewer side: scroll so the same spot sits under this window's read marker */
+/** Number of text characters in `el` before (node, nodeOffset) */
+export function textOffsetOf(el: HTMLElement, node: Node, nodeOffset: number): number {
+	const range = document.createRange()
+	range.setStart(el, 0)
+	range.setEnd(node, nodeOffset)
+	return range.toString().length
+}
+
+/** Collapsed range at the `offset`-th text character of `el` (clamped to its end) */
+export function rangeAtTextOffset(el: HTMLElement, offset: number): Range | null {
+	const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+	let last: Text | null = null
+	for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+		last = node
+		if (offset <= node.length) break
+		offset -= node.length
+	}
+	if (!last) return null
+	const range = document.createRange()
+	range.setStart(last, Math.min(offset, last.length))
+	return range
+}
+
+function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+	const doc = document as Document & {
+		caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+		caretRangeFromPoint?: (x: number, y: number) => Range | null
+	}
+	if (doc.caretPositionFromPoint) {
+		const pos = doc.caretPositionFromPoint(x, y)
+		return pos && { node: pos.offsetNode, offset: pos.offset }
+	}
+	const range = doc.caretRangeFromPoint?.(x, y)
+	return range ? { node: range.startContainer, offset: range.startOffset } : null
+}
+
+/** Controller side: what is under the read line right now */
+export function readSyncPosition(config: PrompterSyncConfig): Omit<PrompterSyncMessage, 'startedAt'> | null {
+	const readY = visualReadPosition(config)
+
+	// The smallest (innermost) element with an id that the read line crosses
+	let best: { el: HTMLElement; rect: DOMRect } | null = null
+	for (const el of document.querySelectorAll<HTMLElement>('.prompter [id]')) {
+		const rect = el.getBoundingClientRect()
+		if (rect.height > 0 && rect.top <= readY && readY < rect.bottom && (!best || rect.height < best.rect.height))
+			best = { el, rect }
+	}
+	if (!best) return null
+	const { el, rect } = best
+
+	// On text: the character under the read line, so differently wrapped viewers land on the same words
+	const caret = caretAt(rect.left + rect.width / 2, readY)
+	if (caret && el.contains(caret.node)) {
+		const offset = textOffsetOf(el, caret.node, caret.offset)
+		const lineRect = rangeAtTextOffset(el, offset)?.getBoundingClientRect()
+		if (lineRect && lineRect.height > 0) return { id: el.id, offset, frac: fracIn(readY, lineRect, config.mirrorv) }
+	}
+	return { id: el.id, frac: fracIn(readY, rect, config.mirrorv) }
+}
+
+/** Viewer side: scroll so the same spot sits under this window's read line */
 export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSyncConfig): void {
 	if (typeof msg?.id !== 'string' || typeof msg.frac !== 'number' || !Number.isFinite(msg.frac)) return
 	const el = document.getElementById(msg.id)
-	const box = prompterBox()
 	// The viewer's own data may lag the controller's by a throttle tick; the next message catches up
-	if (!el || !box) return
-	const targetY = layoutTop(el) + msg.frac * el.offsetHeight
-	window.scrollTo({
-		top: flipY(targetY, config.mirrorv, box.top, box.height) - visualReadPosition(config),
-		behavior: 'instant',
-	})
+	if (!el) return
+
+	let rect: DOMRect | undefined
+	if (typeof msg.offset === 'number') rect = rangeAtTextOffset(el, msg.offset)?.getBoundingClientRect()
+	if (!rect || rect.height <= 0) rect = el.getBoundingClientRect()
+
+	window.scrollBy({ top: yAt(msg.frac, rect, config.mirrorv) - visualReadPosition(config), behavior: 'instant' })
 }

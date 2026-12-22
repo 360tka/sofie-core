@@ -1,58 +1,66 @@
-import { applySyncPosition, flipY, readSyncPosition } from '../prompterSync'
+import { applySyncPosition, rangeAtTextOffset, readSyncPosition, textOffsetOf } from '../prompterSync'
 
-// jsdom has no layout: take offsetTop / offsetHeight from data attributes
-beforeAll(() => {
-	Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
-		get(this: HTMLElement) {
-			return Number(this.dataset.top ?? 0)
-		},
-	})
-	Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-		get(this: HTMLElement) {
-			return Number(this.dataset.height ?? 0)
-		},
-	})
-	Object.defineProperty(HTMLElement.prototype, 'offsetParent', { get: () => null })
-})
+// jsdom has no layout (nor caretPositionFromPoint): take on-screen boxes from data attributes,
+// which exercises the whole-element fallback
+function rectOf(el: HTMLElement): DOMRect {
+	const top = Number(el.dataset.top ?? 0)
+	const height = Number(el.dataset.height ?? 0)
+	return { top, bottom: top + height, height, left: 0, right: 100, width: 100, x: 0, y: top } as DOMRect
+}
 
 beforeEach(() => {
 	document.body.innerHTML = `
-		<div class="prompter" data-top="0" data-height="1000">
+		<div class="prompter">
 			<div id="segment_s" data-top="0" data-height="400">
-				<div id="line_a" data-top="100" data-height="100"></div>
+				<div id="line_a" data-top="100" data-height="100"><b>Hello</b> world</div>
 				<div id="line_b" data-top="200" data-height="100"></div>
 			</div>
 		</div>`
-	window.scrollTo = jest.fn()
+	jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+		return rectOf(this)
+	})
+	window.scrollBy = jest.fn()
 	Object.defineProperty(window, 'innerHeight', { value: 400, configurable: true })
 })
+afterEach(() => jest.restoreAllMocks())
 
 describe('prompterSync', () => {
-	it('flipY is its own inverse', () => {
-		expect(flipY(flipY(123, true, 10, 1000), true, 10, 1000)).toBe(123)
-		expect(flipY(123, false, 10, 1000)).toBe(123)
+	it('reads the innermost element under the read line', () => {
+		expect(readSyncPosition({ marker: 'center' })).toEqual({ id: 'line_b', frac: 0 })
+		expect(readSyncPosition({ marker: 'top', margin: 37.5 })).toEqual({ id: 'line_a', frac: 0.5 })
 	})
 
-	it('reads the innermost element under the read marker', () => {
-		Object.defineProperty(window, 'scrollY', { value: 150, configurable: true })
-		expect(readSyncPosition({ marker: 'top' })).toEqual({ id: 'line_a', frac: 0.5 })
+	it('reads "down the line" upside down on a vertically mirrored controller', () => {
+		// read line mirrored to 400 - 120 = 280: 80% down line_b on screen = 20% down as read
+		const pos = readSyncPosition({ marker: 'top', margin: 30, mirrorv: true })
+		expect(pos?.id).toBe('line_b')
+		expect(pos?.frac).toBeCloseTo(0.2)
 	})
 
-	it('puts the same spot under the read marker on an unmirrored viewer', () => {
+	it('puts the same spot under the read line on an unmirrored viewer', () => {
 		applySyncPosition({ startedAt: 1, id: 'line_b', frac: 0.25 }, { marker: 'center' })
-		// line_b at 225, centre marker at 200
-		expect(window.scrollTo).toHaveBeenCalledWith({ top: 25, behavior: 'instant' })
+		// line_b at 225 on screen, centre read line at 200
+		expect(window.scrollBy).toHaveBeenCalledWith({ top: 25, behavior: 'instant' })
 	})
 
-	it('mirrors the read position on a vertically flipped viewer', () => {
-		applySyncPosition({ startedAt: 1, id: 'line_a', frac: 0.5 }, { marker: 'top', mirrorv: true })
-		// layout 150 shows at 850; the flipped top marker sits at the bottom of the 400px window
-		expect(window.scrollTo).toHaveBeenCalledWith({ top: 450, behavior: 'instant' })
+	it('mirrors the spot on a vertically flipped viewer', () => {
+		applySyncPosition({ startedAt: 1, id: 'line_a', frac: 0.25 }, { marker: 'top', mirrorv: true })
+		// a quarter down as read = 3/4 down on screen = 175; flipped top read line = 400
+		expect(window.scrollBy).toHaveBeenCalledWith({ top: -225, behavior: 'instant' })
 	})
 
 	it('ignores hello messages and unknown elements', () => {
 		applySyncPosition({ startedAt: 1 }, {})
 		applySyncPosition({ startedAt: 1, id: 'nope', frac: 0 }, {})
-		expect(window.scrollTo).not.toHaveBeenCalled()
+		expect(window.scrollBy).not.toHaveBeenCalled()
+	})
+
+	it('maps text offsets across nested text nodes both ways', () => {
+		const el = document.getElementById('line_a')!
+		const range = rangeAtTextOffset(el, 7)!
+		expect(range.startContainer.textContent).toBe(' world')
+		expect(range.startOffset).toBe(2)
+		expect(textOffsetOf(el, range.startContainer, range.startOffset)).toBe(7)
+		expect(rangeAtTextOffset(el, 999)!.startOffset).toBe(6) // clamped to the end
 	})
 })

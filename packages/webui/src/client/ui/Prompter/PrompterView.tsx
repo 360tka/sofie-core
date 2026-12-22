@@ -165,7 +165,8 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 
 	private _syncChannel: BroadcastChannel | null = null
 	private _syncHeartbeat: ReturnType<typeof setInterval> | undefined
-	private readonly _syncStartedAt = Date.now()
+	// Random fraction breaks ties between tabs opened in the same millisecond
+	private readonly _syncStartedAt = Date.now() + Math.random()
 
 	private _lastAnimation: AnimationPlaybackControls | null = null
 
