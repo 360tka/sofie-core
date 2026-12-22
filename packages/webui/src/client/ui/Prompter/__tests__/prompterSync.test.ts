@@ -58,8 +58,8 @@ describe('prompterSync', () => {
 	})
 
 	it('ignores hello messages and unknown elements', () => {
-		applySyncPosition({ startedAt: 1, tabId: 'a' }, {})
-		applySyncPosition({ startedAt: 1, tabId: 'a', id: 'nope', frac: 0 }, {})
+		expect(applySyncPosition({ startedAt: 1, tabId: 'a' }, {})).toBe(false)
+		expect(applySyncPosition({ startedAt: 1, tabId: 'a', id: 'nope', frac: 0 }, {})).toBe(false)
 		expect(window.scrollBy).not.toHaveBeenCalled()
 	})
 

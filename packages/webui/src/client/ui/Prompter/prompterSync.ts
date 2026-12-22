@@ -159,12 +159,12 @@ export function readSyncPosition(
 	return { id: el.id, frac: fracIn(readY, rect, config.mirrorv) }
 }
 
-/** Viewer side: scroll so the same spot sits under this window's read line */
-export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSyncConfig): void {
-	if (typeof msg?.id !== 'string' || typeof msg.frac !== 'number' || !Number.isFinite(msg.frac)) return
+/** Viewer side: scroll so the same spot sits under this window's read line. False if it can't */
+export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSyncConfig): boolean {
+	if (typeof msg?.id !== 'string' || typeof msg.frac !== 'number' || !Number.isFinite(msg.frac)) return false
 	const el = document.getElementById(msg.id)
 	// The viewer's own data may lag the controller's by a throttle tick; the next message catches up
-	if (!el) return
+	if (!el) return false
 
 	let rect: DOMRect | undefined
 	if (typeof msg.offset === 'number' && msg.offset >= 0)
@@ -172,4 +172,5 @@ export function applySyncPosition(msg: PrompterSyncMessage, config: PrompterSync
 	if (!rect || rect.height <= 0) rect = el.getBoundingClientRect()
 
 	window.scrollBy({ top: yAt(msg.frac, rect, config.mirrorv) - visualReadPosition(config), behavior: 'instant' })
+	return true
 }

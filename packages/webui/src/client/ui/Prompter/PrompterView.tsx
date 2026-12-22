@@ -148,6 +148,8 @@ function asArray<T>(value: T | T[] | null): T[] {
 
 interface PrompterStore {
 	isFrozen: boolean
+	/** Viewer: the last position accepted from the controller, re-applied after local re-renders */
+	lastSync?: PrompterSyncMessage
 }
 
 type PrompterStoreRef = React.MutableRefObject<PrompterStore>
@@ -366,6 +368,7 @@ export class PrompterViewContent extends React.Component<Translated<IProps & ITr
 				const now = Date.now()
 				if (!shouldFollow(leader, e.data, now)) return
 				leader = { sender: e.data, seenAt: now }
+				this.context.current.lastSync = e.data
 				applySyncPosition(e.data, this.configOptions)
 			}
 			return
@@ -1154,7 +1157,9 @@ const PrompterContent = withTranslation()(
 			_prevState: Readonly<{}>,
 			snapshot: PrompterSnapshot
 		) {
-			this.restoreScrollAnchor(snapshot)
+			// A viewer keeps the controller's position; its own anchor only if that isn't rendered (yet)
+			const lastSync = this.props.config.sync === 'viewer' ? this.context.current.lastSync : undefined
+			if (!lastSync || !applySyncPosition(lastSync, this.props.config)) this.restoreScrollAnchor(snapshot)
 		}
 
 		private getPartStatus(prompterData: PrompterData, part: PrompterDataPart) {
