@@ -33,6 +33,17 @@ The Prompter Screen can be configured using query parameters:
 
 Example: [http://127.0.0.1/prompter/studio0/?mode=mouse&followtake=0&fontsize=20](http://127.0.0.1/prompter/studio0/?mode=mouse&followtake=0&fontsize=20)
 
+### Synced mirrored viewer
+
+Open two prompter tabs in the same browser on the same computer (for example, one per monitor):
+
+- Operator tab: `?sync=controller` plus the usual `mode`, `fontsize`, `marker` and so on.
+- Talent tab: `?sync=viewer` plus any of `mirror=1`, `mirrorv=1` or both (both = rotated 180°).
+
+The viewer follows the controller's position on every scroll frame and ignores input devices and `followtake`. Positions are matched per text line, so the windows may differ in size. They match pixel for pixel when the viewer uses the same window size, `fontsize` and `margin`. Give the viewer the same `marker` as the controller: a vertically mirrored viewer places the read line at the mirrored spot. More than one viewer is fine. Only one controller per studio is allowed: a second controller tab shows a warning and does not send.
+
+Example: `http://127.0.0.1/prompter/studio0/?sync=viewer&mirror=1&fontsize=20&marker=center`
+
 ## Controlling the prompter
 
 The prompter can be controlled by different types of controllers. The control mode is set by a query parameter, like so: `?mode=mouse`.
