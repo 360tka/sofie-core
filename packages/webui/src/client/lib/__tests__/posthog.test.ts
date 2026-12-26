@@ -63,13 +63,13 @@ describe('posthog', () => {
 				null,
 				React.createElement('h5', null, 'Segment A', ' — Part 1'),
 				null,
-				React.createElement('div', null, 'Clip is missing')
+				React.createElement('div', null, 'Clip ', 'clip', 17, '.mov', ' is missing')
 			),
 			source: undefined,
 		})
 		expect(posthog.capture).toHaveBeenLastCalledWith(
 			'sofie_notification',
-			expect.objectContaining({ message: 'Segment A — Part 1 Clip is missing' })
+			expect.objectContaining({ message: 'Segment A — Part 1 Clip clip17.mov is missing' })
 		)
 	})
 

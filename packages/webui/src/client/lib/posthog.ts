@@ -97,9 +97,10 @@ function notificationText(message: unknown): string {
  */
 function reactNodeText(node: unknown): string {
 	if (typeof node === 'string' || typeof node === 'number') return String(node)
-	if (Array.isArray(node)) return node.map(reactNodeText).filter(Boolean).join(' ')
+	// Adjacent text children render glued together ('clip', 17, '.mov'); elements get a space around them.
+	if (Array.isArray(node)) return node.map(reactNodeText).join('')
 	if (node && typeof node === 'object' && 'props' in node) {
-		return reactNodeText((node as { props?: { children?: unknown } }).props?.children)
+		return ` ${reactNodeText((node as { props?: { children?: unknown } }).props?.children)} `
 	}
 	return ''
 }
