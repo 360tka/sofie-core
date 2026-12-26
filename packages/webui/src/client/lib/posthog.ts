@@ -78,7 +78,8 @@ const NOTICE_LEVEL_NAMES: Record<number, string> = { 1: 'critical', 2: 'warning'
 function notificationText(message: unknown): string {
 	if (typeof message === 'string') return message
 	// React elements also carry a `key` (usually null) — check them first.
-	if (message && typeof message === 'object' && '$$typeof' in message) return '[react node]'
+	if (message && typeof message === 'object' && '$$typeof' in message)
+		return reactNodeText(message).replace(/\s+/g, ' ').trim() || '[react node]'
 	if (message && typeof message === 'object' && 'key' in message) {
 		const { key, args } = message as { key: string; args?: Record<string, unknown> }
 		return String(key).replace(/{{\s*(\w+)\s*}}/g, (_m, name: string) => {
@@ -87,6 +88,19 @@ function notificationText(message: unknown): string {
 			return typeof v === 'string' ? v : JSON.stringify(v)
 		})
 	}
-	// shortcut: JSX messages are sent as a marker only; render to text if they turn out to matter.
 	return message == null ? '' : '[react node]'
+}
+
+/**
+ * Text of a JSX message, read from the element tree's `props.children` without rendering.
+ * shortcut: text a component renders itself (not passed as children) is lost; render to a string if that matters.
+ */
+function reactNodeText(node: unknown): string {
+	if (typeof node === 'string' || typeof node === 'number') return String(node)
+	// Adjacent text children render glued together ('clip', 17, '.mov'); elements get a space around them.
+	if (Array.isArray(node)) return node.map(reactNodeText).join('')
+	if (node && typeof node === 'object' && 'props' in node) {
+		return ` ${reactNodeText((node as { props?: { children?: unknown } }).props?.children)} `
+	}
+	return ''
 }
