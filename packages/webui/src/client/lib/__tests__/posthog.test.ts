@@ -1,4 +1,5 @@
 import posthog from 'posthog-js'
+import React from 'react'
 
 import { buildPostHogOptions, capturePostHogNotification, initPostHog } from '../posthog.js'
 
@@ -51,14 +52,30 @@ describe('posthog', () => {
 		})
 	})
 
-	it('sends React element messages as a marker, not their React key', () => {
+	it('sends the text of React element messages, not their React key', () => {
 		initPostHog({ key: 'phc_x', apiHost: 'http://h', maskText: false })
 		capturePostHogNotification({
 			id: 'n2',
 			status: 2,
-			message: { $$typeof: Symbol.for('react.element'), key: null },
+			// Shape of RundownNotifier's part-note toast: <><h5>{segment}{' — '}{part}</h5><div>{msg}</div></>
+			message: React.createElement(
+				React.Fragment,
+				null,
+				React.createElement('h5', null, 'Segment A', ' — Part 1'),
+				null,
+				React.createElement('div', null, 'Clip is missing')
+			),
 			source: undefined,
 		})
+		expect(posthog.capture).toHaveBeenLastCalledWith(
+			'sofie_notification',
+			expect.objectContaining({ message: 'Segment A — Part 1 Clip is missing' })
+		)
+	})
+
+	it('falls back to a marker for React elements without text children', () => {
+		initPostHog({ key: 'phc_x', apiHost: 'http://h', maskText: false })
+		capturePostHogNotification({ id: 'n3', status: 2, message: React.createElement('hr'), source: undefined })
 		expect(posthog.capture).toHaveBeenLastCalledWith(
 			'sofie_notification',
 			expect.objectContaining({ message: '[react node]' })
